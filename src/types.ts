@@ -18,6 +18,8 @@ export interface Goal {
   quarter: Quarter
   milestones: Milestone[]
   createdAt: string
+  /** Bumped on every change; sync keeps the newest copy. */
+  updatedAt: string
   completedAt?: string
 }
 
@@ -30,6 +32,7 @@ export interface Task {
   done: boolean
   doneAt?: string
   createdAt: string
+  updatedAt: string
 }
 
 export type AchievementType =
@@ -50,6 +53,7 @@ export interface Achievement {
   date: string
   fields: Record<string, string>
   createdAt: string
+  updatedAt: string
 }
 
 /** Every XP gain is logged: it drives total XP, levels, streaks and the heatmap. */
@@ -66,10 +70,12 @@ export interface XpEvent {
 export interface Vision {
   statement: string
   word: string
+  updatedAt?: string
 }
 
 export interface Settings {
   name: string
   showArabicQuotes: boolean
   customQuotes: string[]
+  updatedAt?: string
 }

@@ -18,8 +18,8 @@ export default defineConfig({
         name: 'Level Up 2027',
         short_name: 'LevelUp',
         description: 'My personal 2027 planner & achievements tracker',
-        theme_color: '#0b0b14',
-        background_color: '#0b0b14',
+        theme_color: '#111318',
+        background_color: '#111318',
         display: 'standalone',
         orientation: 'portrait',
         start_url: base,
@@ -33,6 +33,8 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}'],
+        // Only precache the font files the app can actually use (Latin + Arabic).
+        globIgnores: ['**/*-{cyrillic,cyrillic-ext,greek,greek-ext,hebrew,vietnamese,math,symbols}-*.woff2', '**/*-italic-*.woff2'],
       },
     }),
   ],
