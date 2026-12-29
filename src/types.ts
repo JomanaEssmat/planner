@@ -7,6 +7,8 @@ export interface Milestone {
   title: string
   done: boolean
   doneAt?: string
+  /** When it was last ticked or unticked; sync keeps the newest. */
+  doneSetAt?: string
 }
 
 export interface Goal {
@@ -31,6 +33,8 @@ export interface Task {
   goalId: string | null
   done: boolean
   doneAt?: string
+  /** When it was last ticked or unticked; sync keeps the newest. */
+  doneSetAt?: string
   createdAt: string
   updatedAt: string
 }

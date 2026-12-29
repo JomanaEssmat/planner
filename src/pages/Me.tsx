@@ -8,7 +8,7 @@ import { bestStreak, levelInfo, totalXp } from '../lib/xp'
 import { backupJson, downloadFile } from '../lib/export'
 import { buildSchedule } from '../lib/schedule'
 import { isNative, notificationPermission, requestNotificationPermission, sendTestNotification } from '../lib/native'
-import { syncNow, useSync } from '../lib/sync'
+import { resetDevice, syncNow, useSync } from '../lib/sync'
 import { LINKS } from '../lib/links'
 import { Chips, Field, PageHeader, Segmented } from '../components/ui'
 
@@ -461,7 +461,7 @@ function InstallHelp() {
 
 function Backup() {
   const replaceData = useStore((s) => s.replaceData)
-  const resetAll = useStore((s) => s.resetAll)
+  const syncOn = useSync((s) => !!s.repo && !!s.token)
   const fileRef = useRef<HTMLInputElement>(null)
 
   const exportBackup = () => {
@@ -485,8 +485,9 @@ function Backup() {
   }
 
   const reset = () => {
-    if (confirm('Delete ALL goals, tasks, wins and XP on this device? Download a backup first if you might want them back.') && confirm('Are you really sure?')) {
-      resetAll()
+    const syncNote = syncOn ? ' This also turns off Sync here. The copy in your private repo and your other devices stay as they are.' : ''
+    if (confirm(`Delete ALL goals, tasks, wins and XP on this device?${syncNote} Download a backup first if you might want them back.`) && confirm('Are you really sure?')) {
+      resetDevice()
       toast('Everything was reset')
     }
   }

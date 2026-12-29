@@ -34,6 +34,7 @@ Undoing something (unticking it or deleting it) takes its XP back.
 ```bash
 npm install
 npm run dev          # http://localhost:5173
+npm test             # check the data, sync and streak logic
 npm run build        # type-check + production build into dist/
 npm run preview      # serve the production build
 ```
@@ -44,7 +45,7 @@ npm run preview      # serve the production build
 
 1. Create a repo on GitHub (for example `PlanningApp`) and push this folder to the `main` branch.
 2. On GitHub, open **Settings → Pages** and set **Source** to **GitHub Actions**.
-3. Every push to `main` runs [.github/workflows/deploy.yml](.github/workflows/deploy.yml) and publishes the app to
+3. Every push to `main` runs [.github/workflows/deploy.yml](.github/workflows/deploy.yml), which runs the tests and publishes the app to
    `https://<your-username>.github.io/<repo-name>/`
 
 ## Install on the iPhone
@@ -63,7 +64,7 @@ npm run preview      # serve the production build
    - Permissions → Repository → **Contents: Read and write**
 3. In the app: **Me → Sync**, enter `your-username/planner-data` and the token, then tap **Connect & sync**. Do this on every device.
 
-The app syncs on open, when you come back to it, and a few seconds after each change. Each device merges its data with the file `levelup-data.json` in that repo: the newest edit wins, deletes carry over, and XP is never counted twice. The token is stored only on the device, never in the synced file or in backups.
+The app syncs on open, when you come back to it, and a few seconds after each change. Each device merges its data with the file `levelup-data.json` in that repo: the newest edit wins, ticks made on different devices are all kept, deletes carry over, and XP is never counted twice. **Reset everything** clears one device and turns sync off there; the repo and your other devices keep their data. The token is stored only on the device, never in the synced file or in backups.
 
 ## iPhone app (free, no Mac)
 

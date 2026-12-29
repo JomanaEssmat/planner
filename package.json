@@ -9,6 +9,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host",
     "typecheck": "tsc --noEmit",
+    "test": "node scripts/test.mjs",
     "icons": "pwa-assets-generator && node scripts/ios-assets.mjs",
     "build:ios": "npm run build && npx cap sync ios",
     "ios:assets": "node scripts/ios-assets.mjs"
@@ -43,6 +44,7 @@
     "tailwindcss": "^4.3.5",
     "typescript": "^7.1.2",
     "vite": "^8.4.5",
-    "vite-plugin-pwa": "^2.0.0"
+    "vite-plugin-pwa": "^2.0.0",
+    "vitest": "^5.1.2"
   }
 }

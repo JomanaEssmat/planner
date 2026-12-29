@@ -49,6 +49,15 @@ export const isSyncConfigured = () => {
   return !!repo && !!token
 }
 
+/**
+ * Start over on this device only. Sync is turned off first: otherwise the next sync would
+ * bring everything back. The copy in the repo and the other devices are not touched.
+ */
+export function resetDevice() {
+  useSync.getState().disconnect()
+  useStore.getState().resetAll()
+}
+
 class SyncError extends Error {
   constructor(
     message: string,
@@ -138,11 +147,15 @@ export function syncNow(): Promise<void> {
     again = true
     return running
   }
+  const { repo, token } = useSync.getState()
+  /** Sync was turned off, or pointed at another repo, while we were waiting for GitHub. */
+  const stale = () => useSync.getState().repo !== repo || useSync.getState().token !== token
   running = (async () => {
     useSync.setState({ status: 'syncing', error: null })
     try {
       for (let attempt = 0; attempt < 3; attempt++) {
         const { data: remote, sha } = await readRemote()
+        if (stale()) return
         const local = snapshot()
         const merged = remote ? mergeData(local, remote) : local
         if (fingerprint(merged) !== fingerprint(local)) {
@@ -152,11 +165,14 @@ export function syncNow(): Promise<void> {
         }
         if (remote && fingerprint(merged) === fingerprint(remote)) break
         if ((await writeRemote(merged, sha)) === 'ok') break
+        if (stale()) return
         // Someone else wrote in between: read again and re-merge.
       }
+      if (stale()) return
       useSync.setState({ status: 'ok', lastSyncAt: new Date().toISOString() })
     } catch (e) {
       applying = false
+      if (stale()) return
       const msg = e instanceof SyncError ? e.message : navigator.onLine ? 'Sync failed. Try again later.' : 'You are offline. Will sync when back online.'
       useSync.setState({ status: 'error', error: msg })
     } finally {

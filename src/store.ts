@@ -137,12 +137,12 @@ export const useStore = create<State>()(
         const ref = `task:${id}`
         if (task.done) {
           set((s) => ({
-            tasks: s.tasks.map((t) => (t.id === id ? { ...t, done: false, doneAt: undefined, updatedAt: now() } : t)),
+            tasks: s.tasks.map((t) => (t.id === id ? { ...t, done: false, doneAt: undefined, doneSetAt: now(), updatedAt: now() } : t)),
             ...dropRefs(s, [ref]),
           }))
         } else {
           set((s) => ({
-            tasks: s.tasks.map((t) => (t.id === id ? { ...t, done: true, doneAt: now(), updatedAt: now() } : t)),
+            tasks: s.tasks.map((t) => (t.id === id ? { ...t, done: true, doneAt: now(), doneSetAt: now(), updatedAt: now() } : t)),
             xpEvents: [...s.xpEvents, xpEvent(XP.task, task.title, ref)],
             lastAward: award(XP.task, 'Quest done', 'small'),
           }))
@@ -192,7 +192,7 @@ export const useStore = create<State>()(
           const goal = s.goals.find((g) => g.id === goalId)
           if (!goal) return {}
           const r = syncGoal({ ...goal, updatedAt: now(), milestones: [...goal.milestones, { id: uid(), title, done: false }] }, s)
-          return { goals: s.goals.map((g) => (g.id === goalId ? r.goal : g)), ...r.ledger }
+          return { goals: s.goals.map((g) => (g.id === goalId ? r.goal : g)), xpEvents: r.ledger.xpEvents, deleted: r.ledger.deleted }
         }),
 
       toggleMilestone: (goalId, milestoneId) =>
@@ -206,7 +206,7 @@ export const useStore = create<State>()(
           const updated: Goal = {
             ...goal,
             updatedAt: now(),
-            milestones: goal.milestones.map((m) => (m.id === milestoneId ? { ...m, done: nowDone, doneAt: nowDone ? now() : undefined } : m)),
+            milestones: goal.milestones.map((m) => (m.id === milestoneId ? { ...m, done: nowDone, doneAt: nowDone ? now() : undefined, doneSetAt: now() } : m)),
           }
           const r = syncGoal(updated, ledger)
           return {
@@ -232,7 +232,7 @@ export const useStore = create<State>()(
           return {
             goals: s.goals.map((g) => (g.id === goalId ? r.goal : g)),
             xpEvents: r.ledger.xpEvents,
-            deleted: r.ledger.deleted,
+            deleted: tombstone(r.ledger.deleted, milestoneId),
             ...(r.bonus && { lastAward: award(XP.goalComplete, `Goal complete: ${goal.title}`, 'huge') }),
           }
         }),
