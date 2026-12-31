@@ -1,4 +1,4 @@
-# Planner
+# Swervo (سويرفو)
 
 A personal planner for iPhone. Every goal is a metro line, and every task is a stop on it.
 English and Arabic, four colour styles, and everything is saved only on the phone.
@@ -25,8 +25,12 @@ Keep the terminal open while you use the app. To stop it, press `Ctrl` + `C`.
 - Expo Go asks for the local network: tap **Allow**. (Settings > Apps > Expo Go > Local Network.)
 - It stays on loading: stop it, then run `npx expo start --tunnel`. It works on any Wi-Fi, but it is slower.
 - Strange error after a change: run `npx expo start --clear`.
+- Reminders don't arrive: Settings > Notifications > Expo Go > Allow Notifications. Check that Focus is off too.
 
 Your data lives inside Expo Go for now. **Deleting Expo Go deletes it.**
+
+In `app.json`, `slug` is still `planner`, and the database file is still `planner.db`. Nobody sees these names.
+Changing one makes the app open an empty database, so leave them.
 
 ## What is where
 
@@ -34,13 +38,19 @@ Your data lives inside Expo Go for now. **Deleting Expo Go deletes it.**
 | --- | --- |
 | `src/app/` | The screens. Each file is one screen. |
 | `src/app/(tabs)/` | The four main screens: `index` (Today), `plan`, `wins`, `me` |
-| `src/app/task.tsx`, `line.tsx` | The pages that slide up to add or edit |
+| `src/app/task.tsx`, `line.tsx`, `big-stop.tsx` | The pages that slide up to add or edit |
+| `src/app/goal.tsx` | The map of one goal |
+| `src/app/templates.tsx` | The ready-made routes. Their words are in `src/i18n/templates.ts` |
+| `src/app/detour.tsx` | Another way when a line has waited two days |
+| `src/app/arrived.tsx` | Turns a big stop you reached into a CV line or a LinkedIn post |
 | `src/components/` | Pieces the screens are built from: buttons, the line map, the calendar |
+| `src/components/logo.tsx`, `assets/images/` | The logo, and the same logo as pictures for the phone |
 | `src/theme/styles.ts` | The colours of the four styles |
 | `src/i18n/strings.ts` | Every word, in English and Arabic |
 | `src/db/` | The database. See [DATABASE.md](DATABASE.md) |
 | `src/state/app-data.tsx` | What the app remembers while it is open |
-| `src/logic/` | Dates and small rules, with their tests |
+| `src/logic/` | Dates and small rules, with their tests. `reminders.ts` decides what each reminder says, `detour.ts` when to offer a detour, `route.ts` draws the maps |
+| `src/reminders/phone.ts` | Hands the reminders to the iPhone |
 
 The plan is in [PLAN.md](PLAN.md).
 

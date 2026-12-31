@@ -9,13 +9,16 @@ import { NextStop } from '@/components/next-stop';
 import { Screen } from '@/components/screen';
 import type { Task } from '@/db/queries';
 import { fromKey } from '@/logic/dates';
+import { lineToDetour } from '@/logic/detour';
 import { planToday } from '@/logic/today';
+import { joinParts } from '@/logic/writing';
 import { useApp } from '@/state/app-data';
 
 export default function TodayScreen() {
-  const { tasks, today, look, t, goalOf, dayName, setTaskDone, moveToTomorrow } = useApp();
+  const { tasks, goals, today, look, t, goalOf, rtl, dayName, timeName, setTaskDone, moveToTomorrow } = useApp();
   const { done, left, later } = planToday(tasks, today);
   const next = left[0];
+  const detour = lineToDetour(goals, tasks, today);
 
   function toggle(task: Task) {
     const finished = task.completedAt === null;
@@ -52,6 +55,20 @@ export default function TodayScreen() {
         </Card>
       )}
 
+      {detour ? (
+        <Card>
+          <AppText>{t.detourCard(detour.goal.title, detour.days)}</AppText>
+          <View style={styles.start}>
+            <Button
+              small
+              label={t.takeDetour}
+              color={look.ink}
+              onPress={() => router.push({ pathname: '/detour', params: { id: detour.goal.id } })}
+            />
+          </View>
+        </Card>
+      ) : null}
+
       {done.length + left.length > 0 ? (
         <Section title={t.yourLines}>
           <LineMap tasks={[...done, ...left]} onToggle={toggle} />
@@ -71,8 +88,11 @@ export default function TodayScreen() {
               <Badge goal={goalOf(task)} />
               <View style={styles.fill}>
                 <AppText weight="medium">{task.title}</AppText>
-                <AppText size="small" color={look.mute}>
-                  {dayName(task.dueDate)}
+                <AppText size="small" color={look.mute} joined>
+                  {joinParts(
+                    task.remindAt ? [dayName(task.dueDate), timeName(task.remindAt)] : [dayName(task.dueDate)],
+                    rtl ? 'rtl' : 'ltr'
+                  )}
                 </AppText>
               </View>
             </Pressable>
@@ -85,5 +105,6 @@ export default function TodayScreen() {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
+  start: { alignItems: 'flex-start' },
   later: { flexDirection: 'row', alignItems: 'center', gap: 16, minHeight: 56 },
 });

@@ -35,4 +35,31 @@ export const migrations: string[] = [
     value TEXT NOT NULL
   );
   `,
+
+  // Step 2: reminders. A stop can have a time, and a line can have a reason.
+  `
+  ALTER TABLE tasks ADD COLUMN remind_at TEXT;
+  ALTER TABLE goals ADD COLUMN why TEXT NOT NULL DEFAULT '';
+  `,
+
+  // Step 3: the goal map. Each line has big stops (milestones), and a line can be paused.
+  `
+  CREATE TABLE milestones (
+    id           TEXT PRIMARY KEY NOT NULL,
+    goal_id      TEXT NOT NULL REFERENCES goals(id),
+    title        TEXT NOT NULL,
+    position     INTEGER NOT NULL,
+    target       INTEGER,
+    progress     INTEGER NOT NULL DEFAULT 0,
+    proof        TEXT NOT NULL DEFAULT '',
+    completed_at TEXT,
+    created_at   TEXT NOT NULL,
+    updated_at   TEXT NOT NULL,
+    deleted_at   TEXT
+  );
+
+  CREATE INDEX milestones_by_goal ON milestones (goal_id);
+
+  ALTER TABLE goals ADD COLUMN paused_until TEXT;
+  `,
 ];

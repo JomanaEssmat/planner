@@ -1,18 +1,38 @@
+import { router } from 'expo-router';
+import ChevronLeft from 'lucide-react-native/icons/chevron-left';
+import ChevronRight from 'lucide-react-native/icons/chevron-right';
 import type { ReactNode } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useApp } from '@/state/app-data';
 import { AppText } from './app-text';
 import { Direction } from './direction';
 
-// The frame of the four main screens: background, reading direction, title and scrolling.
-export function Screen({ title, subtitle, children }: { title: string; subtitle?: string; children: ReactNode }) {
-  const { look } = useApp();
+export function goBack() {
+  if (router.canGoBack()) router.back();
+  else router.replace('/');
+}
+
+// The frame of a screen: background, reading direction, title and scrolling.
+type ScreenProps = { title: string; subtitle?: string; children: ReactNode; back?: boolean; action?: ReactNode };
+
+// "back" adds a back button, for screens that open on top of the main ones.
+export function Screen({ title, subtitle, children, back, action }: ScreenProps) {
+  const { look, rtl, t } = useApp();
+  const Back = rtl ? ChevronRight : ChevronLeft;
   const insets = useSafeAreaInsets();
   return (
     <Direction style={[styles.fill, { backgroundColor: look.background }]}>
       <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + 16 }]}>
+        {back ? (
+          <View style={styles.bar}>
+            <Pressable onPress={goBack} hitSlop={12} accessibilityRole="button" accessibilityLabel={t.back}>
+              <Back size={28} color={look.ink} />
+            </Pressable>
+            {action}
+          </View>
+        ) : null}
         <View>
           <AppText size="title" weight="bold" accessibilityRole="header">
             {title}
@@ -31,5 +51,6 @@ export function Screen({ title, subtitle, children }: { title: string; subtitle?
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
+  bar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   content: { paddingHorizontal: 20, paddingBottom: 32, gap: 20 },
 });

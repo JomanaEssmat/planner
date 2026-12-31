@@ -1,42 +1,58 @@
 import { useLocalSearchParams } from 'expo-router';
+import Bell from 'lucide-react-native/icons/bell';
 import Plus from 'lucide-react-native/icons/plus';
 import { useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { Badge, Button, Chip, Field, Section, TextButton, askFirst } from '@/components/controls';
+import { AppText } from '@/components/app-text';
+import { Badge, Button, Card, Chip, Field, Section, TextButton, askFirst } from '@/components/controls';
 import { DayPicker } from '@/components/day-picker';
+import { NotAllowed, ReminderRow } from '@/components/reminder-controls';
 import { Sheet, closeSheet } from '@/components/sheet';
-import { addDays } from '@/logic/dates';
+import { addDays, hasPassed, nextRoundHour } from '@/logic/dates';
+import { reminderBody } from '@/logic/reminders';
 import { useApp } from '@/state/app-data';
 
 // Add a stop, or edit one when the page is opened with its id.
 export default function TaskScreen() {
-  const { id } = useLocalSearchParams<{ id?: string }>();
-  const { tasks, goals, today, look, t, dayName, saveTask, saveGoal, deleteTask } = useApp();
+  const { id, line: openedFrom } = useLocalSearchParams<{ id?: string; line?: string }>();
+  const { tasks, goals, hereOf, today, look, styleName, t, dayName, allowReminders, saveTask, saveGoal, deleteTask } = useApp();
   const task = tasks.find((item) => item.id === id);
   const tomorrow = addDays(today, 1);
 
   const [title, setTitle] = useState(task?.title ?? '');
-  const [goalId, setGoalId] = useState(goals.some((goal) => goal.id === task?.goalId) ? task!.goalId : null);
+  const [goalId, setGoalId] = useState(() => {
+    const wanted = task ? task.goalId : openedFrom;
+    return goals.find((goal) => goal.id === wanted)?.id ?? null;
+  });
   const [day, setDay] = useState(task?.dueDate ?? today);
+  const [remindAt, setRemindAt] = useState(task?.remindAt ?? null);
   const [calendar, setCalendar] = useState(false);
   const [namingLine, setNamingLine] = useState(false);
   const [lineName, setLineName] = useState('');
   const saving = useRef(false); // so a fast double tap can't save twice
 
   const ready = title.trim() !== '' && !(namingLine && lineName.trim() === '');
+  const line = namingLine
+    ? { title: lineName.trim() || t.newLine, why: '' }
+    : goals.find((goal) => goal.id === goalId);
   const otherDay = day !== today && day !== tomorrow;
 
   async function save() {
     if (!ready || saving.current) return;
     saving.current = true;
     try {
-      const line = namingLine ? await saveGoal({ title: lineName.trim(), color: goals.length }) : goalId;
-      await saveTask({ id: task?.id, title: title.trim(), goalId: line, dueDate: day });
+      const savedLine = namingLine ? await saveGoal({ title: lineName.trim(), color: goals.length, why: '' }) : goalId;
+      await saveTask({ id: task?.id, title: title.trim(), goalId: savedLine, dueDate: day, remindAt });
       closeSheet();
     } finally {
       saving.current = false;
     }
+  }
+
+  function turnReminder(on: boolean) {
+    setRemindAt(on ? nextRoundHour(new Date()) : null);
+    if (on) allowReminders();
   }
 
   function remove() {
@@ -112,6 +128,39 @@ export default function TaskScreen() {
         {calendar ? <DayPicker value={day} onPick={setDay} /> : null}
       </Section>
 
+      <Card>
+        <ReminderRow
+          icon={<Bell size={22} color={look.ink} />}
+          label={t.remindMe}
+          time={remindAt}
+          onTurn={turnReminder}
+          onTime={setRemindAt}
+        />
+        {remindAt ? (
+          <>
+            <NotAllowed />
+            {day <= today && hasPassed(today, remindAt) ? (
+              <AppText size="small" color={look.mute}>
+                {t.timePassed}
+              </AppText>
+            ) : null}
+            <View style={styles.preview}>
+              <AppText size="small" color={look.mute}>
+                {t.reminderPreview}
+              </AppText>
+              <View style={[styles.bubble, { backgroundColor: look.ink }]}>
+                <AppText weight="bold" color="#FFFFFF">
+                  {title.trim() || t.stopPlaceholder}
+                </AppText>
+                <AppText size="small" color="#FFFFFF">
+                  {reminderBody(line, namingLine ? undefined : hereOf(goalId), t, styleName)}
+                </AppText>
+              </View>
+            </View>
+          </>
+        ) : null}
+      </Card>
+
       <Button label={task ? t.save : t.addStop} onPress={save} disabled={!ready} />
       {task ? <TextButton label={t.deleteStop} onPress={remove} /> : null}
     </Sheet>
@@ -119,5 +168,7 @@ export default function TaskScreen() {
 }
 
 const styles = StyleSheet.create({
+  preview: { gap: 8 },
+  bubble: { borderRadius: 18, padding: 14, gap: 2 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
 });

@@ -18,6 +18,36 @@ export function addDays(key: string, days: number): string {
   return dayKey(date);
 }
 
+// A time is stored as text like "19:00". This joins it with a day into one exact moment.
+export function momentOf(day: string, time: string): Date {
+  const date = fromKey(day);
+  const [hours, minutes] = time.split(':').map(Number);
+  date.setHours(hours, minutes, 0, 0);
+  return date;
+}
+
+export function timeKey(date: Date): string {
+  return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+}
+
+export function hasPassed(day: string, time: string): boolean {
+  return momentOf(day, time) <= new Date();
+}
+
+// The next round hour that is at least half an hour away: a good first guess for a reminder.
+export function nextRoundHour(now: Date): string {
+  const date = new Date(now.getTime() + 90 * 60_000);
+  date.setMinutes(0);
+  return dayKey(date) === dayKey(now) ? timeKey(date) : '09:00';
+}
+
+// "19:00" as people read it: "7:00 PM", or "19:00" on a phone set to 24 hours.
+export function readTime(time: string, am: string, pm: string, use24Hours: boolean): string {
+  if (use24Hours) return time;
+  const [hours, minutes] = time.split(':');
+  return `${Number(hours) % 12 || 12}:${minutes} ${Number(hours) < 12 ? am : pm}`;
+}
+
 // The days of one month in rows of 7. Empty boxes are null.
 // firstWeekday: 0 is Sunday, 6 is Saturday.
 export function monthGrid(year: number, month: number, firstWeekday: number): (string | null)[][] {

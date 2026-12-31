@@ -38,6 +38,8 @@ export default function RootLayout() {
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="task" options={{ presentation: 'modal' }} />
           <Stack.Screen name="line" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="big-stop" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="detour" options={{ presentation: 'modal' }} />
         </Stack>
       </AppProvider>
     </SQLiteProvider>

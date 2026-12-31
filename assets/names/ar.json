@@ -1,0 +1,8 @@
+{
+  "ios": {
+    "CFBundleDisplayName": "سويرفو"
+  },
+  "android": {
+    "app_name": "سويرفو"
+  }
+}

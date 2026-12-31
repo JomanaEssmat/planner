@@ -12,7 +12,7 @@ const DOT = 28;
 // The metro map on Today: one coloured lane per line, one row per stop.
 // Tap a circle to mark the stop done. Tap the words to edit it.
 export function LineMap({ tasks, onToggle }: { tasks: Task[]; onToggle: (task: Task) => void }) {
-  const { look, goals, goalOf, colorOf, on, t, rtl, today, dayName } = useApp();
+  const { look, goals, goalOf, colorOf, on, t, rtl, today, dayName, timeName } = useApp();
 
   const lanes: (Goal | undefined)[] = goals.filter((goal) => tasks.some((task) => goalOf(task) === goal));
   if (tasks.some((task) => !goalOf(task))) lanes.push(undefined);
@@ -25,6 +25,7 @@ export function LineMap({ tasks, onToggle }: { tasks: Task[]; onToggle: (task: T
     const parts = [];
     if (task.completedAt) parts.push(t.done);
     else if (task.dueDate < today) parts.push(t.from(dayName(task.dueDate)));
+    if (task.remindAt && !task.completedAt) parts.push(timeName(task.remindAt));
     const goal = goalOf(task);
     if (goal) parts.push(goal.title);
     return joinParts(parts, rtl ? 'rtl' : 'ltr');

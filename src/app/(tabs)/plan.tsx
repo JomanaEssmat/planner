@@ -4,70 +4,73 @@ import ChevronRight from 'lucide-react-native/icons/chevron-right';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
+import { CityMap } from '@/components/city-map';
 import { Badge, Button, Card, EmptyState } from '@/components/controls';
 import { Screen } from '@/components/screen';
+import type { Goal } from '@/db/queries';
 import { useApp } from '@/state/app-data';
 
-const MOST_DOTS = 10;
-
 export default function PlanScreen() {
-  const { goals, tasks, look, rtl, t, colorOf } = useApp();
+  const { goals, tasks, today, look, rtl, t, dayName, bigStopsOf, hereOf } = useApp();
   const Forward = rtl ? ChevronLeft : ChevronRight;
+
+  function detail(goal: Goal) {
+    if (goal.pausedUntil && goal.pausedUntil > today) return t.pausedUntil(dayName(goal.pausedUntil));
+    const here = hereOf(goal.id);
+    if (here) return t.nowAt(here.title);
+    if (bigStopsOf(goal.id).length > 0) return t.finished;
+    const stops = tasks.filter((task) => task.goalId === goal.id);
+    return t.lineProgress(stops.filter((task) => task.completedAt).length, stops.length);
+  }
 
   return (
     <Screen title={t.yourMap} subtitle={t.linesCount(goals.length)}>
       {goals.length === 0 ? (
         <EmptyState title={t.planEmptyTitle} text={t.planEmptyText} />
       ) : (
-        goals.map((goal) => {
-          const stops = tasks.filter((task) => task.goalId === goal.id);
-          const reached = stops.filter((task) => task.completedAt).length;
-          // With many stops, the dots show the share that is done.
-          const dots = Math.min(stops.length, MOST_DOTS);
-          const filled = stops.length === 0 ? 0 : Math.floor((reached / stops.length) * dots);
-          return (
-            <Pressable
-              key={goal.id}
-              onPress={() => router.push({ pathname: '/line', params: { id: goal.id } })}
-              accessibilityRole="button"
-              accessibilityHint={t.editLine}
-            >
-              <Card>
-                <View style={styles.row}>
+        <>
+          <Card>
+            <CityMap />
+          </Card>
+          <View>
+            {goals.map((goal, i) => {
+              const stops = bigStopsOf(goal.id);
+              return (
+                <Pressable
+                  key={goal.id}
+                  onPress={() => router.push({ pathname: '/goal', params: { id: goal.id } })}
+                  accessibilityRole="button"
+                  style={[styles.row, i > 0 && { borderTopWidth: 1, borderTopColor: look.border }]}
+                >
                   <Badge goal={goal} size={36} />
                   <View style={styles.fill}>
                     <AppText weight="bold">{goal.title}</AppText>
                     <AppText size="small" color={look.mute}>
-                      {t.lineProgress(reached, stops.length)}
+                      {detail(goal)}
                     </AppText>
                   </View>
+                  {stops.length > 0 ? (
+                    <AppText size="small" weight="medium">
+                      {t.countOf(stops.filter((stop) => stop.completedAt).length, stops.length)}
+                    </AppText>
+                  ) : null}
                   <Forward size={20} color={look.mute} />
-                </View>
-                {dots > 0 ? (
-                  <View style={[styles.row, styles.track]}>
-                    <View style={[styles.trackLine, { backgroundColor: colorOf(goal) }]} />
-                    {Array.from({ length: dots }, (_, i) => (
-                      <View
-                        key={i}
-                        style={[styles.stop, { borderColor: look.ink, backgroundColor: i < filled ? look.ink : '#FFFFFF' }]}
-                      />
-                    ))}
-                  </View>
-                ) : null}
-              </Card>
-            </Pressable>
-          );
-        })
+                </Pressable>
+              );
+            })}
+          </View>
+        </>
       )}
-      <Button label={t.addLine} onPress={() => router.push('/line')} />
+      <View style={styles.buttons}>
+        <Button label={t.templates} onPress={() => router.push('/templates')} />
+        <Button label={t.addLine} color="#FFFFFF" onPress={() => router.push('/line')} />
+      </View>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  track: { justifyContent: 'space-evenly', gap: 0 },
-  trackLine: { position: 'absolute', start: 0, end: 0, height: 8, borderRadius: 4 },
-  stop: { width: 18, height: 18, borderRadius: 9, borderWidth: 3.5 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 72, paddingVertical: 12 },
+  buttons: { gap: 10 },
 });

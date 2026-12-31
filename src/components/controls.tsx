@@ -85,7 +85,8 @@ export function Badge({ goal, size = 28 }: { goal: Goal | undefined; size?: numb
   );
 }
 
-export function Field(props: TextInputProps) {
+// "quiet" is a thinner box, for when there are many of them.
+export function Field({ quiet, ...props }: TextInputProps & { quiet?: boolean }) {
   const { look, rtl } = useApp();
   const text = props.value || props.placeholder || '';
   return (
@@ -102,6 +103,8 @@ export function Field(props: TextInputProps) {
           textAlign: rtl ? 'right' : 'left',
           writingDirection: writingDirection(text, rtl ? 'rtl' : 'ltr'),
         },
+        quiet && { borderColor: look.border, borderWidth: 1.5, minHeight: 50, fontSize: 16 },
+        props.multiline && { minHeight: 110, textAlignVertical: 'top' },
       ]}
     />
   );

@@ -1,4 +1,3 @@
-import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import X from 'lucide-react-native/icons/x';
 import type { ReactNode } from 'react';
@@ -8,11 +7,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useApp } from '@/state/app-data';
 import { AppText } from './app-text';
 import { Direction } from './direction';
+import { goBack } from './screen';
 
-export function closeSheet() {
-  if (router.canGoBack()) router.back();
-  else router.replace('/');
-}
+export const closeSheet = goBack;
 
 // The frame of the pages that slide up from the bottom, like "New stop".
 export function Sheet({ title, children }: { title: string; children: ReactNode }) {

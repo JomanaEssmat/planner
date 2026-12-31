@@ -11,14 +11,22 @@ import { AppState } from 'react-native';
 import * as q from '@/db/queries';
 import { strings, type Language, type Strings } from '@/i18n/strings';
 import { textOn } from '@/logic/colors';
-import { addDays, dayKey, fromKey } from '@/logic/dates';
+import { addDays, dayKey, fromKey, readTime } from '@/logic/dates';
+import type { Move } from '@/logic/detour';
+import { hereOn, planReminders } from '@/logic/reminders';
+import { askPermission, readPermission, sendTest, setReminders, type Permission } from '@/reminders/phone';
 import { looks, noLineColor, type Look, type StyleName } from '@/theme/styles';
 
-type Saved = { goals: q.Goal[]; tasks: q.Task[]; settings: Record<string, string> };
+type Daily = { on: boolean; time: string };
+
+type NewStop = { title: string; target: number | null; proof: string };
+
+type Saved = { goals: q.Goal[]; tasks: q.Task[]; milestones: q.Milestone[]; settings: Record<string, string> };
 
 type AppData = {
   goals: q.Goal[];
   tasks: q.Task[];
+  milestones: q.Milestone[]; // the big stops of every line
   today: string;
   firstWeekday: number;
 
@@ -30,14 +38,31 @@ type AppData = {
   on: (background: string) => string; // text colour that can be read on a background
   goalOf: (task: q.Task) => q.Goal | undefined;
   colorOf: (goal: q.Goal | undefined) => string;
+  bigStopsOf: (goalId: string) => q.Milestone[];
+  hereOf: (goalId: string | null | undefined) => q.Milestone | undefined; // the big stop a line is at now
   dayName: (key: string) => string;
+  timeName: (time: string) => string;
 
-  saveTask: (task: { id?: string; title: string; goalId: string | null; dueDate: string }) => Promise<void>;
+  morning: Daily;
+  evening: Daily;
+  permission: Permission; // does the phone let us send reminders?
+  allowReminders: () => Promise<Permission>;
+  setDaily: (which: 'morning' | 'evening', daily: Daily) => Promise<void>;
+  testReminder: () => Promise<void>;
+
+  saveTask: (task: { id?: string; title: string; goalId: string | null; dueDate: string; remindAt: string | null }) => Promise<void>;
   setTaskDone: (id: string, done: boolean) => Promise<void>;
   moveToTomorrow: (id: string) => Promise<void>;
   deleteTask: (id: string) => Promise<void>;
-  saveGoal: (goal: { id?: string; title: string; color: number }) => Promise<string>;
+  saveGoal: (goal: { id?: string; title: string; color: number; why: string }, stops?: NewStop[]) => Promise<string>;
   deleteGoal: (id: string) => Promise<void>;
+  saveBigStop: (stop: NewStop & { id?: string; goalId: string; position: number }) => Promise<void>;
+  setProgress: (id: string, progress: number) => Promise<void>;
+  setBigStopDone: (id: string, done: boolean) => Promise<void>;
+  saveProof: (id: string, proof: string) => Promise<void>;
+  swapBigStops: (a: q.Milestone, b: q.Milestone) => Promise<void>;
+  deleteBigStop: (id: string) => Promise<void>;
+  takeDetour: (goalId: string, moves: Move[], pausedUntil: string | null) => Promise<void>;
   setLanguage: (language: Language) => Promise<void>;
   setStyle: (style: StyleName) => Promise<void>;
 };
@@ -51,7 +76,24 @@ export function useApp() {
 }
 
 async function readAll(db: q.Db): Promise<Saved> {
-  return { goals: await q.getGoals(db), tasks: await q.getTasks(db), settings: await q.getSettings(db) };
+  return {
+    goals: await q.getGoals(db),
+    tasks: await q.getTasks(db),
+    milestones: await q.getMilestones(db),
+    settings: await q.getSettings(db),
+  };
+}
+
+// Turns the saved settings into choices, with a sensible answer when nothing was chosen yet.
+function readChoices(settings: Record<string, string>) {
+  const phoneLanguage: Language = getLocales()[0]?.languageCode === 'ar' ? 'ar' : 'en';
+  const language: Language =
+    settings.language === 'ar' || settings.language === 'en' ? settings.language : phoneLanguage;
+  const styleName: StyleName =
+    settings.style && settings.style in looks ? (settings.style as StyleName) : 'energetic';
+  const morning: Daily = { on: settings.morning_on === '1', time: settings.morning ?? '08:30' };
+  const evening: Daily = { on: settings.evening_on === '1', time: settings.evening ?? '21:00' };
+  return { language, styleName, morning, evening };
 }
 
 export function AppProvider({ children, onReady }: { children: ReactNode; onReady: () => void }) {
@@ -59,6 +101,7 @@ export function AppProvider({ children, onReady }: { children: ReactNode; onRead
   const today = useToday();
   const [saved, setSaved] = useState<Saved | null>(null);
   const [problem, setProblem] = useState<unknown>(null);
+  const [permission, setPermission] = usePermission();
 
   useEffect(() => {
     readAll(db).then(setSaved, setProblem);
@@ -68,6 +111,23 @@ export function AppProvider({ children, onReady }: { children: ReactNode; onRead
   useEffect(() => {
     if (ready) onReady();
   }, [ready, onReady]);
+
+  // Whenever something changes, and every new day, give the phone a fresh list of reminders.
+  useEffect(() => {
+    if (!saved || permission !== 'yes') return;
+    const { language, styleName, morning, evening } = readChoices(saved.settings);
+    const list = planReminders({
+      tasks: saved.tasks,
+      goals: saved.goals,
+      milestones: saved.milestones,
+      t: strings[language],
+      styleName,
+      morning: morning.on ? morning.time : null,
+      evening: evening.on ? evening.time : null,
+      now: new Date(),
+    });
+    setReminders(list).catch((error) => console.warn('Could not set the reminders:', error));
+  }, [saved, today, permission]);
 
   if (problem) throw problem;
   if (!saved) return null;
@@ -79,18 +139,15 @@ export function AppProvider({ children, onReady }: { children: ReactNode; onRead
     return result;
   }
 
-  const { goals, tasks, settings } = saved;
-  const phoneLanguage: Language = getLocales()[0]?.languageCode === 'ar' ? 'ar' : 'en';
-  const language: Language =
-    settings.language === 'ar' || settings.language === 'en' ? settings.language : phoneLanguage;
-  const styleName: StyleName =
-    settings.style && settings.style in looks ? (settings.style as StyleName) : 'energetic';
+  const { goals, tasks, milestones, settings } = saved;
+  const { language, styleName, morning, evening } = readChoices(settings);
   const look = looks[styleName];
   const t = strings[language];
 
   const data: AppData = {
     goals,
     tasks,
+    milestones,
     today,
     firstWeekday: (getCalendars()[0]?.firstWeekday ?? 1) - 1,
 
@@ -102,6 +159,8 @@ export function AppProvider({ children, onReady }: { children: ReactNode; onRead
     on: (background) => textOn(background, look.ink),
     goalOf: (task) => goals.find((goal) => goal.id === task.goalId),
     colorOf: (goal) => (goal ? look.lines[goal.color % look.lines.length] : noLineColor),
+    bigStopsOf: (goalId) => milestones.filter((stop) => stop.goalId === goalId),
+    hereOf: (goalId) => hereOn(milestones, goalId),
     dayName: (key) => {
       if (key === today) return t.today;
       if (key === addDays(today, 1)) return t.tomorrow;
@@ -109,17 +168,60 @@ export function AppProvider({ children, onReady }: { children: ReactNode; onRead
       return t.date(t.weekdays[date.getDay()], date.getDate(), t.months[date.getMonth()]);
     },
 
+    timeName: (time) => readTime(time, t.am, t.pm, getCalendars()[0]?.uses24hourClock ?? false),
+
+    morning,
+    evening,
+    permission,
+    allowReminders: async () => {
+      const answer = await askPermission();
+      setPermission(answer);
+      return answer;
+    },
+    setDaily: (which, { on, time }) =>
+      change(q.saveSetting(db, which, time).then(() => q.saveSetting(db, `${which}_on`, on ? '1' : '0'))),
+    testReminder: () => sendTest(t.testTitle, t.testBody),
+
     saveTask: ({ id = Crypto.randomUUID(), ...task }) => change(q.saveTask(db, { id, ...task })),
     setTaskDone: (id, done) => change(q.setTaskDone(db, id, done)),
     moveToTomorrow: (id) => change(q.moveTask(db, id, addDays(today, 1))),
     deleteTask: (id) => change(q.deleteTask(db, id)),
-    saveGoal: ({ id = Crypto.randomUUID(), ...goal }) => change(q.saveGoal(db, { id, ...goal }).then(() => id)),
+    saveGoal: ({ id = Crypto.randomUUID(), ...goal }, stops = []) => {
+      const bigStops = stops.map((stop, position) => ({ id: Crypto.randomUUID(), goalId: id, position, ...stop }));
+      return change(q.saveNewLine(db, { id, ...goal }, bigStops).then(() => id));
+    },
     deleteGoal: (id) => change(q.deleteGoal(db, id)),
+    saveBigStop: ({ id = Crypto.randomUUID(), ...stop }) => change(q.saveMilestone(db, { id, ...stop })),
+    setProgress: (id, progress) => change(q.setProgress(db, id, progress)),
+    setBigStopDone: (id, done) => change(q.setMilestoneDone(db, id, done)),
+    saveProof: (id, proof) => change(q.saveProof(db, id, proof)),
+    swapBigStops: (a, b) => change(q.swapMilestones(db, a, b)),
+    deleteBigStop: (id) => change(q.deleteMilestone(db, id)),
+    takeDetour: (goalId, moves, pausedUntil) => change(q.takeDetour(db, goalId, moves, pausedUntil)),
     setLanguage: (value) => change(q.saveSetting(db, 'language', value)),
     setStyle: (value) => change(q.saveSetting(db, 'style', value)),
   };
 
   return <Context.Provider value={data}>{children}</Context.Provider>;
+}
+
+// Reads the phone's permission when the app opens, and again after a visit to Settings.
+function usePermission() {
+  const state = useState<Permission>('unasked');
+  const setPermission = state[1];
+
+  useEffect(() => {
+    const check = () => {
+      readPermission().then(setPermission, (error) => console.warn('Could not read the permission:', error));
+    };
+    check();
+    const opened = AppState.addEventListener('change', (now) => {
+      if (now === 'active') check();
+    });
+    return () => opened.remove();
+  }, [setPermission]);
+
+  return state;
 }
 
 // The current day. It changes at midnight, and when the app is opened again.

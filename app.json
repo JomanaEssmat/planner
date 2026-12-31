@@ -1,20 +1,26 @@
 {
   "expo": {
-    "name": "Planner",
+    "name": "Swervo",
     "slug": "planner",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "planner",
+    "scheme": "swervo",
     "userInterfaceStyle": "light",
     "ios": {
-      "supportsTablet": false
+      "supportsTablet": false,
+      "infoPlist": {
+        "CFBundleAllowMixedLocalizations": true
+      }
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#2B4CFF",
+        "backgroundColor": "#FF7044",
         "foregroundImage": "./assets/images/android-foreground.png"
       }
+    },
+    "locales": {
+      "ar": "./assets/names/ar.json"
     },
     "web": {
       "output": "single",
@@ -31,7 +37,9 @@
         }
       ],
       "expo-sqlite",
-      "expo-localization"
+      "expo-localization",
+      "@react-native-community/datetimepicker",
+      ["expo-notifications", { "enableRemoteNotifications": false }]
     ],
     "experiments": {
       "typedRoutes": true,
