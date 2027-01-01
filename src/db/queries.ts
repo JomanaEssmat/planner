@@ -28,6 +28,7 @@ export type Task = {
   goalId: string | null;
   dueDate: string; // the day, like "2027-01-04"
   remindAt: string | null; // the time of the reminder, like "19:00"
+  notes: string; // a link or details. Empty if there are none
   completedAt: string | null; // the exact moment it was finished
   createdAt: string;
 };
@@ -92,6 +93,13 @@ export async function together(db: Db, work: () => Promise<void>) {
   }
 }
 
+// Everything that can be deleted only gets a mark, so bringing it back is taking the mark off.
+export type Deletable = 'goals' | 'milestones' | 'tasks' | 'habits';
+
+export async function restore(db: Db, table: Deletable, id: string) {
+  await db.runAsync(`UPDATE ${table} SET deleted_at = NULL, updated_at = ? WHERE id = ?`, [now(), id]);
+}
+
 // ---- Goals (the app calls them "lines") ----
 
 export function getGoals(db: Db) {
@@ -111,7 +119,7 @@ export async function saveGoal(db: Db, goal: Omit<Goal, 'pausedUntil'>) {
   );
 }
 
-// Deleting only marks the row, so a mistake can be undone later. Its tasks stay.
+// Deleting only marks the row, so a mistake can be undone (see restore). Its tasks stay.
 export async function deleteGoal(db: Db, id: string) {
   await db.runAsync('UPDATE goals SET deleted_at = ?, updated_at = ? WHERE id = ?', [now(), now(), id]);
 }
@@ -199,22 +207,22 @@ export function takeDetour(db: Db, goalId: string, moves: Move[], pausedUntil: s
 
 export function getTasks(db: Db) {
   return db.getAllAsync<Task>(
-    `SELECT id, title, goal_id AS goalId, due_date AS dueDate, remind_at AS remindAt,
+    `SELECT id, title, goal_id AS goalId, due_date AS dueDate, remind_at AS remindAt, notes,
             completed_at AS completedAt, created_at AS createdAt
      FROM tasks WHERE deleted_at IS NULL ORDER BY due_date, created_at, id`,
     []
   );
 }
 
-export async function saveTask(db: Db, task: Pick<Task, 'id' | 'title' | 'goalId' | 'dueDate' | 'remindAt'>) {
+export async function saveTask(db: Db, task: Pick<Task, 'id' | 'title' | 'goalId' | 'dueDate' | 'remindAt' | 'notes'>) {
   const at = now();
   await db.runAsync(
-    `INSERT INTO tasks (id, title, goal_id, due_date, remind_at, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?)
+    `INSERT INTO tasks (id, title, goal_id, due_date, remind_at, notes, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT (id) DO UPDATE SET
        title = excluded.title, goal_id = excluded.goal_id,
-       due_date = excluded.due_date, remind_at = excluded.remind_at, updated_at = excluded.updated_at`,
-    [task.id, task.title, task.goalId, task.dueDate, task.remindAt, at, at]
+       due_date = excluded.due_date, remind_at = excluded.remind_at, notes = excluded.notes, updated_at = excluded.updated_at`,
+    [task.id, task.title, task.goalId, task.dueDate, task.remindAt, task.notes, at, at]
   );
 }
 
@@ -295,7 +303,7 @@ export function saveReview(db: Db, review: Omit<Review, 'taskId'>, stop: { newId
     let taskId = before?.id ?? null;
     if (review.focus && !before) {
       taskId = stop.newId;
-      await saveTask(db, { id: taskId, title: review.focus, goalId: null, dueDate: stop.dueDate, remindAt: null });
+      await saveTask(db, { id: taskId, title: review.focus, goalId: null, dueDate: stop.dueDate, remindAt: null, notes: '' });
     } else if (review.focus && before) {
       await db.runAsync('UPDATE tasks SET title = ?, updated_at = ? WHERE id = ?', [review.focus, now(), before.id]);
     } else if (before && !before.completed_at) {

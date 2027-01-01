@@ -25,7 +25,7 @@ export function DataCard() {
 
   const save = () =>
     safely(async () => {
-      await shareFile(`swervo-${today}.json`, await makeCopy());
+      await shareFile(`next-${today}.json`, await makeCopy());
       return '';
     });
 

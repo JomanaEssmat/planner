@@ -1,11 +1,11 @@
 {
   "expo": {
-    "name": "Swervo",
+    "name": "Next",
     "slug": "planner",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "swervo",
+    "scheme": "nextplanner",
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": false,

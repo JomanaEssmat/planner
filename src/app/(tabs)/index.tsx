@@ -4,23 +4,24 @@ import MessageCircle from 'lucide-react-native/icons/message-circle';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
-import { Badge, Button, Card, EmptyState, Section } from '@/components/controls';
+import { Button, Card, EmptyState, Section } from '@/components/controls';
 import { HabitCheck } from '@/components/habit-pieces';
 import { LineMap } from '@/components/line-map';
 import { NextStop } from '@/components/next-stop';
 import { Screen } from '@/components/screen';
+import { StopRow } from '@/components/stop-row';
+import { WeekStrip } from '@/components/week-strip';
 import type { Task } from '@/db/queries';
 import { fromKey } from '@/logic/dates';
 import { lineToDetour } from '@/logic/detour';
 import { habitsOn } from '@/logic/habits';
 import { planToday } from '@/logic/today';
-import { weekToReview } from '@/logic/week';
-import { joinParts } from '@/logic/writing';
+import { weekOf, weekToReview } from '@/logic/week';
 import { useApp } from '@/state/app-data';
 
 export default function TodayScreen() {
   const app = useApp();
-  const { tasks, goals, today, look, t, goalOf, rtl, dayName, timeName, setTaskDone, moveToTomorrow } = app;
+  const { tasks, goals, today, look, t, dayName, timeName, setTaskDone, moveToTomorrow } = app;
   const { done, left, later } = planToday(tasks, today);
   const next = left[0];
   const detour = lineToDetour(goals, tasks, today);
@@ -55,6 +56,13 @@ export default function TodayScreen() {
         </Pressable>
       }
     >
+      {tasks.length > 0 ? (
+        <WeekStrip
+          week={weekOf(today, app.firstWeekday)}
+          onPick={(day) => router.push({ pathname: '/week', params: { day } })}
+        />
+      ) : null}
+
       {next ? (
         <NextStop task={next} onDone={() => toggle(next)} onTomorrow={() => moveToTomorrow(next.id)} />
       ) : done.length > 0 ? (
@@ -124,24 +132,11 @@ export default function TodayScreen() {
       {later.length > 0 ? (
         <Section title={t.comingUp}>
           {later.map((task) => (
-            <Pressable
+            <StopRow
               key={task.id}
-              onPress={() => router.push({ pathname: '/task', params: { id: task.id } })}
-              accessibilityRole="button"
-              accessibilityHint={t.editStop}
-              style={styles.later}
-            >
-              <Badge goal={goalOf(task)} />
-              <View style={styles.fill}>
-                <AppText weight="medium">{task.title}</AppText>
-                <AppText size="small" color={look.mute} joined>
-                  {joinParts(
-                    task.remindAt ? [dayName(task.dueDate), timeName(task.remindAt)] : [dayName(task.dueDate)],
-                    rtl ? 'rtl' : 'ltr'
-                  )}
-                </AppText>
-              </View>
-            </Pressable>
+              task={task}
+              details={task.remindAt ? [dayName(task.dueDate), timeName(task.remindAt)] : [dayName(task.dueDate)]}
+            />
           ))}
         </Section>
       ) : null}
@@ -150,7 +145,6 @@ export default function TodayScreen() {
 }
 
 const styles = StyleSheet.create({
-  fill: { flex: 1 },
   start: { alignItems: 'flex-start' },
   chat: {
     width: 44,
@@ -161,5 +155,4 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  later: { flexDirection: 'row', alignItems: 'center', gap: 16, minHeight: 56 },
 });

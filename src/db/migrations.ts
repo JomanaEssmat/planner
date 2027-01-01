@@ -92,4 +92,9 @@ export const migrations: string[] = [
     updated_at TEXT NOT NULL
   );
   `,
+
+  // Step 5: notes on a stop.
+  `
+  ALTER TABLE tasks ADD COLUMN notes TEXT NOT NULL DEFAULT '';
+  `,
 ];

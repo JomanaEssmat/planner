@@ -5,6 +5,7 @@ import { addDays, fromKey } from '../logic/dates.ts';
 import { migrations } from './migrations.ts';
 import { saveSetting, together, type Db, type Value } from './queries.ts';
 
+// Marks a file as ours. It is the app's first name: changing it would stop older copies from opening.
 const APP = 'swervo';
 const LEAST_COLORS = 5;
 

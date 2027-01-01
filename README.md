@@ -1,4 +1,4 @@
-# Swervo (سويرفو)
+# Next (نكست)
 
 A personal planner for iPhone. Every goal is a metro line, and every task is a stop on it.
 English and Arabic, four colour styles, and everything is saved only on the phone.
@@ -33,6 +33,7 @@ The copy is not locked with a password: anyone who gets the file can read it.
 
 In `app.json`, `slug` is still `planner`, and the database file is still `planner.db`. Nobody sees these names.
 Changing one makes the app open an empty database, so leave them.
+The word `swervo` in `src/db/backup.ts` is the app's first name. It marks the copy files, so older copies still open.
 
 ## What is where
 
@@ -47,14 +48,16 @@ Changing one makes the app open an empty database, so leave them.
 | `src/app/arrived.tsx` | Turns a big stop you reached into a CV line or a LinkedIn post |
 | `src/app/welcome.tsx` | The first page: the language, and three questions that choose the style. Their words are in `src/i18n/quiz.ts` |
 | `src/app/review.tsx` | Looking back on a week |
+| `src/app/week.tsx` | The week side by side, and what is on each day |
 | `src/app/chat.tsx` | The chat button: writes a message about your goals to paste into any chat app. Its text comes from `src/logic/help.ts` |
 | `src/components/` | Pieces the screens are built from: buttons, the line map, the calendar |
+| `src/components/undo-bar.tsx` | The bar that brings back what was just deleted |
 | `src/components/logo.tsx`, `assets/images/` | The logo, and the same logo as pictures for the phone |
 | `src/theme/styles.ts` | The colours of the four styles |
 | `src/i18n/strings.ts` | Every word, in English and Arabic |
 | `src/db/` | The database. See [DATABASE.md](DATABASE.md) |
 | `src/state/app-data.tsx` | What the app remembers while it is open |
-| `src/logic/` | Dates and small rules, with their tests. `reminders.ts` decides what each reminder says, `detour.ts` when to offer a detour, `route.ts` draws the maps, `habits.ts` and `week.ts` count habits and weeks |
+| `src/logic/` | Dates and small rules, with their tests. `reminders.ts` decides what each reminder says, `detour.ts` when to offer a detour, `route.ts` draws the maps, `habits.ts` and `week.ts` count habits and weeks, `links.ts` finds the links in notes |
 | `src/reminders/phone.ts` | Hands the reminders to the iPhone |
 | `src/backup/` | Saves the copy as a file, and opens one. What goes in it is in `src/db/backup.ts` |
 
@@ -81,4 +84,4 @@ To bring its data here:
 
 1. On the phone or laptop where you used it, open https://jomanaessmat.github.io/planner/, go to **Me > Backup** and tap **Export**. You get a `levelup-backup-….json` file.
 2. Put the file in Files or iCloud on the iPhone.
-3. In Swervo: **Me > Your data > Open a copy**, and choose the file.
+3. In Next: **Me > Your data > Open a copy**, and choose the file.

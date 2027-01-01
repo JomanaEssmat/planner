@@ -11,11 +11,11 @@ const isPlanned = (habit: Habit, day: string) => habit.weekdays.includes(String(
 export const isHabitDone = (days: HabitDay[], habitId: string, day: string) =>
   days.some((item) => item.habitId === habitId && item.day === day);
 
-// The habits for one day. A habit on a paused line rests with it.
+// The habits for one day. A habit starts on the day it was made, and rests when its line is paused.
 export function habitsOn(habits: Habit[], goals: Goal[], day: string): Habit[] {
   return habits.filter((habit) => {
     const goal = goals.find((item) => item.id === habit.goalId);
-    return isPlanned(habit, day) && !(goal?.pausedUntil && goal.pausedUntil > day);
+    return isPlanned(habit, day) && day >= dayKey(new Date(habit.createdAt)) && !(goal?.pausedUntil && goal.pausedUntil > day);
   });
 }
 

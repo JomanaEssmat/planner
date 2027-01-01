@@ -47,6 +47,12 @@ const en = {
   save: 'Save',
   deleteStop: 'Delete stop',
   deleteStopAsk: 'Delete this stop?',
+  notes: 'Notes',
+  notesPlaceholder: 'A link, an address, or anything to remember',
+  hasNotes: 'Has notes',
+  openLink: (site: string) => `Open ${site}`,
+  deleted: (title: string) => `Deleted: ${title}`,
+  undo: 'Undo',
   delete: 'Delete',
   cancel: 'Cancel',
 
@@ -102,6 +108,12 @@ const en = {
   weekCount: (n: number, all: number) => `${n} of ${all} this week`,
   deleteHabit: 'Delete habit',
   deleteHabitAsk: 'Delete this habit?',
+
+  // The week, day by day
+  previousWeek: 'Previous week',
+  nextWeek: 'Next week',
+  backToToday: 'Back to today',
+  dayEmpty: 'No stops on this day.',
 
   // The weekly review
   weekReview: 'Look back on my week',
@@ -235,7 +247,7 @@ const en = {
   useStyle: 'Use this style',
 
   // Me
-  appName: 'Swervo',
+  appName: 'Next',
   meTitle: 'Me',
   meText: 'Make the app feel like yours',
   yourStyle: 'Your style',
@@ -254,8 +266,8 @@ const en = {
     `Added from the old app. Lines: ${lines}, stops: ${stops}, wins: ${wins}.`,
   oldNothing: 'Everything in this file is already here.',
   oldWinsLine: 'Level Up 2027',
-  fileUnknown: "This file isn't a copy from Swervo or the old app.",
-  fileNewer: 'This copy is from a newer Swervo. Update the app first.',
+  fileUnknown: "This file isn't a copy from Next or the old app.",
+  fileNewer: 'This copy is from a newer version of Next. Update the app first.',
   fileFailed: 'It did not work, and nothing was changed.',
 
   // The chat button
@@ -269,7 +281,7 @@ const en = {
     ],
     own: 'Or write your own question',
     preview: 'Your message',
-    note: 'Paste it into any chat app you use. Swervo sends nothing by itself.',
+    note: 'Paste it into any chat app you use. Next sends nothing by itself.',
     why: (why: string) => `why: ${why}`,
     now: (stop: string) => `now: ${stop}`,
     goals: 'My goals:',
@@ -345,6 +357,12 @@ const ar: Strings = {
   save: 'حفظ',
   deleteStop: 'حذف المحطة',
   deleteStopAsk: 'حذف المحطة دي؟',
+  notes: 'ملاحظات',
+  notesPlaceholder: 'لينك، أو عنوان، أو أي حاجة مهمة',
+  hasNotes: 'عليها ملاحظات',
+  openLink: (site) => `فتح ${site}`,
+  deleted: (title) => `اتحذف: ${title}`,
+  undo: 'تراجع',
   delete: 'حذف',
   cancel: 'إلغاء',
 
@@ -395,6 +413,11 @@ const ar: Strings = {
   weekCount: (n, all) => `${n} من ${all} الأسبوع ده`,
   deleteHabit: 'حذف العادة',
   deleteHabitAsk: 'حذف العادة دي؟',
+
+  previousWeek: 'الأسبوع اللي فات',
+  nextWeek: 'الأسبوع الجاي',
+  backToToday: 'نرجع للنهارده',
+  dayEmpty: 'مفيش محطات في اليوم ده.',
 
   weekReview: 'مراجعة الأسبوع',
   weekTitle: 'أسبوعك',
@@ -520,7 +543,7 @@ const ar: Strings = {
   orAnother: 'أو ستايل تاني',
   useStyle: 'ده المناسب',
 
-  appName: 'سويرفو',
+  appName: 'نكست',
   meTitle: 'أنا',
   meText: 'شكل التطبيق على ذوقك',
   yourStyle: 'ستايلك',
@@ -538,8 +561,8 @@ const ar: Strings = {
   oldAdded: (lines, all, wins) => `اتضاف من التطبيق القديم: الخطوط ${lines}، المحطات ${all}، الإنجازات ${wins}.`,
   oldNothing: 'كل اللي في الملف ده موجود هنا قبل كده.',
   oldWinsLine: 'Level Up 2027',
-  fileUnknown: 'الملف ده مش نسخة من سويرفو ولا من التطبيق القديم.',
-  fileNewer: 'النسخة دي من سويرفو أحدث. محتاجين نحدّث التطبيق الأول.',
+  fileUnknown: 'الملف ده مش نسخة من نكست ولا من التطبيق القديم.',
+  fileNewer: 'النسخة دي من إصدار أحدث من نكست. محتاجين نحدّث التطبيق الأول.',
   fileFailed: 'ما نفعش، ومفيش حاجة اتغيرت.',
 
   help: {
@@ -552,7 +575,7 @@ const ar: Strings = {
     ],
     own: 'أو سؤال تاني بكلامك',
     preview: 'الرسالة',
-    note: 'تتلزق في أي تطبيق شات. سويرفو مش بيبعت حاجة لوحده.',
+    note: 'تتلزق في أي تطبيق شات. نكست مش بيبعت حاجة لوحده.',
     why: (why) => `السبب: ${why}`,
     now: (stop) => `دلوقتي: ${stop}`,
     goals: 'أهدافي:',

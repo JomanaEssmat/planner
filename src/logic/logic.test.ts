@@ -16,8 +16,9 @@ import { MOST_REMINDERS, planReminders } from './reminders.ts';
 import { daysBetween, lineToDetour, oneADay, pauseUntil, smallerStep, waitingStops } from './detour.ts';
 import { EVERY_DAY, habitWeek, habitsOn } from './habits.ts';
 import { MOST_STOPS, helpMessage } from './help.ts';
+import { linksIn } from './links.ts';
 import { lane, pathAcross, pathDown } from './route.ts';
-import { badgeLetter, planToday } from './today.ts';
+import { badgeLetter, planToday, stopsOn } from './today.ts';
 import { weekOf, weekSummary, weekToReview } from './week.ts';
 import { writingDirection } from './writing.ts';
 
@@ -41,7 +42,7 @@ async function readyDb() {
 }
 
 const task = (over: Partial<q.Task>): q.Task => ({
-  id: 'x', title: 'x', goalId: null, dueDate: '2027-01-04', remindAt: null, completedAt: null, createdAt: '', ...over,
+  id: 'x', title: 'x', goalId: null, dueDate: '2027-01-04', remindAt: null, notes: '', completedAt: null, createdAt: '', ...over,
 });
 
 test('days move across months, years and leap days', () => {
@@ -93,7 +94,7 @@ test('badge letters', () => {
 
 test('setting up the database twice keeps the data', async () => {
   const db = await readyDb();
-  await q.saveTask(db, { id: 't', title: 'Read', goalId: null, dueDate: '2027-01-04', remindAt: null });
+  await q.saveTask(db, { id: 't', title: 'Read', goalId: null, dueDate: '2027-01-04', remindAt: null, notes: '' });
   await q.setUpDatabase(db);
   assert.equal((await q.getTasks(db)).length, 1);
 });
@@ -101,9 +102,9 @@ test('setting up the database twice keeps the data', async () => {
 test('a task can be added, edited, moved, finished, reopened and deleted', async () => {
   const db = await readyDb();
   await q.saveGoal(db, { id: 'g', title: 'First job', color: 0, why: '' });
-  await q.saveTask(db, { id: 't', title: 'Send 3', goalId: 'g', dueDate: '2027-01-04', remindAt: null });
+  await q.saveTask(db, { id: 't', title: 'Send 3', goalId: 'g', dueDate: '2027-01-04', remindAt: null, notes: '' });
   await q.setTaskDone(db, 't', true);
-  await q.saveTask(db, { id: 't', title: "Send 5 'today'", goalId: 'g', dueDate: '2027-01-04', remindAt: null });
+  await q.saveTask(db, { id: 't', title: "Send 5 'today'", goalId: 'g', dueDate: '2027-01-04', remindAt: null, notes: '' });
   let [t] = await q.getTasks(db);
   assert.equal(t.title, "Send 5 'today'");
   assert.equal(t.goalId, 'g');
@@ -122,7 +123,7 @@ test('a task can be added, edited, moved, finished, reopened and deleted', async
 test('deleting a line keeps its stops', async () => {
   const db = await readyDb();
   await q.saveGoal(db, { id: 'g', title: 'Read', color: 3, why: '' });
-  await q.saveTask(db, { id: 't', title: 'Page 1', goalId: 'g', dueDate: '2027-01-04', remindAt: null });
+  await q.saveTask(db, { id: 't', title: 'Page 1', goalId: 'g', dueDate: '2027-01-04', remindAt: null, notes: '' });
   await q.deleteGoal(db, 'g');
   assert.deepEqual(await q.getGoals(db), []);
   assert.equal((await q.getTasks(db)).length, 1);
@@ -173,7 +174,7 @@ test('adding reminders to the database keeps what was already on the phone', asy
   assert.equal((await q.getTasks(db))[0].title, 'Send 3');
 
   await q.saveGoal(db, { id: 'g', title: 'First job', color: 0, why: 'To support myself' });
-  await q.saveTask(db, { id: 't', title: 'Send 3', goalId: 'g', dueDate: '2027-01-04', remindAt: '19:00' });
+  await q.saveTask(db, { id: 't', title: 'Send 3', goalId: 'g', dueDate: '2027-01-04', remindAt: '19:00', notes: '' });
   assert.equal((await q.getGoals(db))[0].why, 'To support myself');
   await q.moveTask(db, 't', '2027-01-05');
   assert.equal((await q.getTasks(db))[0].remindAt, '19:00', 'moving a stop keeps its time');
@@ -449,7 +450,7 @@ async function fullDb() {
   const db = await readyDb();
   await q.saveNewLine(db, { id: 'g', title: 'أول شغل', color: 1, why: "it's mine" }, [{ id: 'm', goalId: 'g', title: 'CV', position: 0, target: 5, proof: 'p' }]);
   await q.setProgress(db, 'm', 3);
-  await q.saveTask(db, { id: 't', title: 'Send', goalId: 'g', dueDate: '2027-01-04', remindAt: '19:00' });
+  await q.saveTask(db, { id: 't', title: 'Send', goalId: 'g', dueDate: '2027-01-04', remindAt: '19:00', notes: '' });
   await q.saveHabit(db, { id: 'h', title: 'Read', goalId: 'g', weekdays: '135', remindAt: null });
   await q.setHabitDay(db, 'h', '2027-01-04', true);
   await q.setHabitDay(db, 'h', '2027-01-04', true);
@@ -467,7 +468,7 @@ test('a saved copy opens on another phone exactly as it was', async () => {
   const file = readFile(await makeCopy(first));
   assert.ok(typeof file === 'object' && file.kind === 'copy');
   const second = await readyDb();
-  await q.saveTask(second, { id: 'z', title: 'Other', goalId: null, dueDate: '2027-01-04', remindAt: null });
+  await q.saveTask(second, { id: 'z', title: 'Other', goalId: null, dueDate: '2027-01-04', remindAt: null, notes: '' });
   await openCopy(second, file.copy);
   assert.deepEqual(await everything(second), await everything(first));
 });
@@ -546,7 +547,7 @@ test('the chat message says what is planned, and leaves out what is finished', (
     { ...stop, id: 'm2', title: 'Interviews', position: 1, completedAt: null },
   ];
   const tasks = [
-    task({ id: 'a', title: 'Send one', goalId: 'g' }),
+    task({ id: 'a', title: 'Send one', goalId: 'g', notes: 'private note' }),
     task({ id: 'b', title: 'Finished thing', completedAt: '2027-01-04T10:00:00.000Z' }),
     ...Array.from({ length: 12 }, (_, i) => task({ id: `l${i}`, title: `Later ${i}`, dueDate: '2027-01-05' })),
   ];
@@ -556,7 +557,7 @@ test('the chat message says what is planned, and leaves out what is finished', (
 
   assert.ok(message.startsWith('Where do I start?'));
   for (const part of ['First job', 'My own flat', 'now: Interviews', 'Send one (First job)']) assert.ok(message.includes(part), part);
-  assert.ok(!message.includes('Finished thing') && !message.includes('secret proof') && !message.includes('My habits'));
+  assert.ok(!message.includes('Finished thing') && !message.includes('secret proof') && !message.includes('private note') && !message.includes('My habits'));
   assert.equal(message.match(/Later/g)?.length, MOST_STOPS);
 });
 
@@ -567,4 +568,84 @@ test('the chat message works before anything is added, in both languages', () =>
       assert.equal(helpMessage(nothing, ask, '2027-01-04', [], { t, dayName: String }), `${ask}\n\n${t.help.end}`);
     }
   }
+});
+
+test('version 4 phones get notes without losing anything', async () => {
+  const db = memoryDb();
+  await db.execAsync(`${migrations.slice(0, 4).join('')} PRAGMA user_version = 4;
+    INSERT INTO tasks VALUES ('t', 'Send 3', NULL, '2027-01-04', NULL, 'x', 'x', NULL, '19:00');
+    INSERT INTO habits VALUES ('h', 'Read', NULL, '0123456', NULL, 'x', 'x', NULL);`);
+  await q.setUpDatabase(db);
+  const [saved] = await q.getTasks(db);
+  assert.equal(saved.notes, '');
+  assert.equal(saved.remindAt, '19:00');
+  assert.equal((await q.getHabits(db)).length, 1);
+
+  await q.saveTask(db, { ...saved, notes: 'https://expo.dev' });
+  await q.moveTask(db, 't', '2027-01-05');
+  assert.equal((await q.getTasks(db))[0].notes, 'https://expo.dev', 'moving a stop keeps its notes');
+});
+
+test('a copy from before notes still opens, and a new one keeps them', async () => {
+  const first = await readyDb();
+  await q.saveTask(first, { id: 't', title: 'Send', goalId: null, dueDate: '2027-01-04', remindAt: null, notes: 'Ask for Mona' });
+  const text = await makeCopy(first);
+  const old = JSON.parse(text);
+  old.version = 4;
+  for (const row of old.tables.tasks) delete row.notes;
+
+  for (const [file, notes] of [[text, 'Ask for Mona'], [JSON.stringify(old), '']]) {
+    const db = await readyDb();
+    const opened = readFile(file);
+    assert.ok(typeof opened === 'object' && opened.kind === 'copy');
+    await openCopy(db, opened.copy);
+    assert.equal((await q.getTasks(db))[0].notes, notes);
+  }
+});
+
+test('anything deleted can come back as it was', async () => {
+  const db = await readyDb();
+  await q.saveNewLine(db, { id: 'g', title: 'First job', color: 2, why: 'My own flat' }, [
+    { id: 'm', goalId: 'g', title: 'CV', position: 0, target: 5, proof: 'Wrote it.' },
+  ]);
+  await q.setProgress(db, 'm', 3);
+  await q.saveTask(db, { id: 't', title: 'Send', goalId: 'g', dueDate: '2027-01-04', remindAt: '19:00', notes: 'Ask for Mona' });
+  await q.saveHabit(db, { id: 'h', title: 'Read', goalId: 'g', weekdays: EVERY_DAY, remindAt: null });
+  await q.setHabitDay(db, 'h', '2027-01-03', true);
+
+  const all = async () => [await q.getGoals(db), await q.getMilestones(db), await q.getTasks(db), await q.getHabits(db), await q.getHabitDays(db)];
+  const before = await all();
+  await q.deleteTask(db, 't');
+  await q.deleteMilestone(db, 'm');
+  await q.deleteHabit(db, 'h');
+  await q.deleteGoal(db, 'g');
+  assert.deepEqual((await all()).slice(0, 4), [[], [], [], []]);
+
+  for (const [table, id] of [['tasks', 't'], ['milestones', 'm'], ['habits', 'h'], ['goals', 'g']] as const) await q.restore(db, table, id);
+  assert.deepEqual(await all(), before);
+});
+
+test('each day of the week shows its own stops', () => {
+  const tasks = [
+    task({ id: 'late', dueDate: '2027-01-02' }),
+    task({ id: 'now', dueDate: '2027-01-04' }),
+    task({ id: 'noon', dueDate: '2027-01-06', remindAt: '12:00' }),
+    task({ id: 'any', dueDate: '2027-01-06' }),
+    task({ id: 'early', dueDate: '2027-01-06', completedAt: fromKey('2027-01-03').toISOString() }),
+  ];
+  const on = (day: string) => stopsOn(tasks, day, '2027-01-04').map(({ id }) => id);
+  assert.deepEqual(on('2027-01-02'), [], 'what was not done is not left behind on its old day');
+  assert.deepEqual(on('2027-01-03'), ['early']);
+  assert.deepEqual(on('2027-01-04'), ['late', 'now']);
+  assert.deepEqual(on('2027-01-05'), []);
+  assert.deepEqual(on('2027-01-06'), ['noon', 'any']);
+});
+
+test('links in notes', () => {
+  const names = (text: string) => linksIn(text).map(({ name }) => name);
+  assert.deepEqual(linksIn('See https://www.Expo.dev/docs?a=1#b.'), [{ url: 'https://www.Expo.dev/docs?a=1#b', name: 'Expo.dev' }]);
+  assert.deepEqual(linksIn('www.example.com/cv'), [{ url: 'https://www.example.com/cv', name: 'example.com' }]);
+  assert.deepEqual(names('الفورم هنا (https://a.com/x)، وكمان http://b.com؟'), ['a.com', 'b.com']);
+  assert.deepEqual(names('https://a.com https://a.com'), ['a.com'], 'the same link shows once');
+  assert.deepEqual(names('tel:0100 javascript:alert(1) file:///x mona@example.com plain words'), []);
 });

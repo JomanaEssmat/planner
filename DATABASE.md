@@ -32,6 +32,7 @@ erDiagram
     text goal_id FK "empty when it is on no line"
     text due_date "the day, like 2027-01-04"
     text remind_at "the time, like 19:00, or empty"
+    text notes "a link or details, or empty"
     text completed_at "empty until it is done"
   }
   habits {
@@ -66,7 +67,7 @@ A habit is a loop line: it comes back to the same place every week.
 
 - **One goal has many tasks.** The task remembers its goal, so the name is written once.
 - **The colour is a number.** When the style changes, every line takes its new colour.
-- **Deleting only fills `deleted_at`.** A mistake can be undone, and syncing two phones is possible later.
+- **Deleting only fills `deleted_at`.** The undo bar takes the mark off again, and syncing two phones is possible later.
 - **A habit has one row for each day it was done.** Its key is two columns together, the habit and the day, so one day can't be counted twice.
 - **A day and a moment are different.** `due_date` is only a day. `completed_at` is an exact time.
 
@@ -75,7 +76,7 @@ A habit is a loop line: it comes back to the same place every week.
 Add a new step at the end of the list in `src/db/migrations.ts`. Never edit an old step.
 The phone runs only the new steps and keeps its data.
 
-Three real examples: step 2 added `remind_at` and `why` to tables that already existed. Step 3 added a whole new table, `milestones`. Step 4 added `habits`, `habit_days` and `reviews`.
+Real examples: step 2 added `remind_at` and `why` to tables that already existed. Step 3 added a whole new table, `milestones`. Step 4 added `habits`, `habit_days` and `reviews`. Step 5 added `notes` to `tasks`.
 
 ## Copies
 

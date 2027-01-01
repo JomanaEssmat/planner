@@ -1,8 +1,9 @@
 import { useLocalSearchParams } from 'expo-router';
 import Bell from 'lucide-react-native/icons/bell';
+import ExternalLink from 'lucide-react-native/icons/external-link';
 import Plus from 'lucide-react-native/icons/plus';
 import { useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Linking, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { Badge, Button, Card, Chip, Field, Section, TextButton, askFirst } from '@/components/controls';
@@ -10,12 +11,13 @@ import { DayPicker } from '@/components/day-picker';
 import { NotAllowed, ReminderRow } from '@/components/reminder-controls';
 import { Sheet, closeSheet } from '@/components/sheet';
 import { addDays, hasPassed, nextRoundHour } from '@/logic/dates';
+import { linksIn } from '@/logic/links';
 import { reminderBody } from '@/logic/reminders';
 import { useApp } from '@/state/app-data';
 
 // Add a stop, or edit one when the page is opened with its id.
 export default function TaskScreen() {
-  const { id, line: openedFrom } = useLocalSearchParams<{ id?: string; line?: string }>();
+  const { id, line: openedFrom, day: openedDay } = useLocalSearchParams<{ id?: string; line?: string; day?: string }>();
   const { tasks, goals, hereOf, today, look, styleName, t, dayName, allowReminders, saveTask, saveGoal, deleteTask } = useApp();
   const task = tasks.find((item) => item.id === id);
   const tomorrow = addDays(today, 1);
@@ -25,8 +27,9 @@ export default function TaskScreen() {
     const wanted = task ? task.goalId : openedFrom;
     return goals.find((goal) => goal.id === wanted)?.id ?? null;
   });
-  const [day, setDay] = useState(task?.dueDate ?? today);
+  const [day, setDay] = useState(task?.dueDate ?? openedDay ?? today);
   const [remindAt, setRemindAt] = useState(task?.remindAt ?? null);
+  const [notes, setNotes] = useState(task?.notes ?? '');
   const [calendar, setCalendar] = useState(false);
   const [namingLine, setNamingLine] = useState(false);
   const [lineName, setLineName] = useState('');
@@ -43,7 +46,7 @@ export default function TaskScreen() {
     saving.current = true;
     try {
       const savedLine = namingLine ? await saveGoal({ title: lineName.trim(), color: goals.length, why: '' }) : goalId;
-      await saveTask({ id: task?.id, title: title.trim(), goalId: savedLine, dueDate: day, remindAt });
+      await saveTask({ id: task?.id, title: title.trim(), goalId: savedLine, dueDate: day, remindAt, notes: notes.trim() });
       closeSheet();
     } finally {
       saving.current = false;
@@ -126,6 +129,29 @@ export default function TaskScreen() {
           />
         </View>
         {calendar ? <DayPicker value={day} onPick={setDay} /> : null}
+      </Section>
+
+      <Section title={t.notes}>
+        <Field
+          quiet
+          multiline
+          value={notes}
+          onChangeText={setNotes}
+          placeholder={t.notesPlaceholder}
+          accessibilityLabel={t.notes}
+          returnKeyType="default"
+          maxLength={2000}
+        />
+        {linksIn(notes).map(({ url, name }) => (
+          <View key={url} style={styles.chips}>
+            <Chip
+              label={t.openLink(name)}
+              selected={false}
+              onPress={() => Linking.openURL(url).catch((error) => console.warn('The link did not open:', error))}
+              start={<ExternalLink size={17} color={look.ink} />}
+            />
+          </View>
+        ))}
       </Section>
 
       <Card>

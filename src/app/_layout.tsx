@@ -12,6 +12,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { UndoBar } from '@/components/undo-bar';
 import { setUpDatabase } from '@/db/queries';
 import { strings } from '@/i18n/strings';
 import { AppProvider } from '@/state/app-data';
@@ -44,6 +45,7 @@ export default function RootLayout() {
           <Stack.Screen name="review" options={{ presentation: 'modal' }} />
           <Stack.Screen name="chat" options={{ presentation: 'modal' }} />
         </Stack>
+        <UndoBar />
       </AppProvider>
     </SQLiteProvider>
   );

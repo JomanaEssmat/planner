@@ -8,16 +8,16 @@ import { AppText } from '@/components/app-text';
 import { Badge, Button, Card, Chip, Section } from '@/components/controls';
 import { GoalMap } from '@/components/goal-map';
 import { Screen } from '@/components/screen';
+import { StopWords, openStop } from '@/components/stop-row';
 import { lighter } from '@/logic/colors';
 import { waitingStops } from '@/logic/detour';
-import { joinParts } from '@/logic/writing';
 import { useApp } from '@/state/app-data';
 
 // One goal: its map, where you are now, and what comes next.
 export default function GoalScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const app = useApp();
-  const { goals, tasks, today, look, rtl, t, dayName, timeName, bigStopsOf, hereOf } = app;
+  const { goals, tasks, today, look, t, dayName, timeName, bigStopsOf, hereOf } = app;
   const goal = goals.find((item) => item.id === id);
   if (!goal) return <Screen title="" back>{null}</Screen>;
 
@@ -138,15 +138,12 @@ export default function GoalScreen() {
           return (
             <Pressable
               key={task.id}
-              onPress={() => router.push({ pathname: '/task', params: { id: task.id } })}
+              onPress={() => openStop(task)}
               accessibilityRole="button"
               accessibilityHint={t.editStop}
               style={[styles.next, { borderBottomColor: look.border }]}
             >
-              <AppText weight="medium">{task.title}</AppText>
-              <AppText size="small" color={look.mute} joined>
-                {joinParts(parts, rtl ? 'rtl' : 'ltr')}
-              </AppText>
+              <StopWords task={task} details={parts} />
             </Pressable>
           );
         })}

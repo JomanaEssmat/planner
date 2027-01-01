@@ -22,6 +22,9 @@ type Daily = { on: boolean; time: string };
 
 type NewStop = { title: string; target: number | null; proof: string };
 
+// The last thing that was deleted, while it can still be brought back.
+type Deleted = { table: q.Deletable; id: string; title: string };
+
 type Saved = {
   goals: q.Goal[];
   tasks: q.Task[];
@@ -58,7 +61,7 @@ type AppData = Omit<Saved, 'settings'> & {
   setDaily: (which: 'morning' | 'evening' | 'weekly', daily: Daily) => Promise<void>;
   testReminder: () => Promise<void>;
 
-  saveTask: (task: { id?: string; title: string; goalId: string | null; dueDate: string; remindAt: string | null }) => Promise<void>;
+  saveTask: (task: { id?: string; title: string; goalId: string | null; dueDate: string; remindAt: string | null; notes: string }) => Promise<void>;
   setTaskDone: (id: string, done: boolean) => Promise<void>;
   moveToTomorrow: (id: string) => Promise<void>;
   deleteTask: (id: string) => Promise<void>;
@@ -74,6 +77,9 @@ type AppData = Omit<Saved, 'settings'> & {
   saveHabit: (habit: { id?: string; title: string; goalId: string | null; weekdays: string; remindAt: string | null }) => Promise<void>;
   setHabitDay: (id: string, day: string, done: boolean) => Promise<void>;
   deleteHabit: (id: string) => Promise<void>;
+  deleted: Deleted | null;
+  undoDelete: () => Promise<void>;
+  forgetDeleted: () => void;
   saveReview: (review: Omit<q.Review, 'taskId'>, focusDay: string) => Promise<void>;
   setLanguage: (language: Language) => Promise<void>;
   setStyle: (style: StyleName) => Promise<void>;
@@ -120,6 +126,7 @@ export function AppProvider({ children, onReady }: { children: ReactNode; onRead
   const today = useToday();
   const [saved, setSaved] = useState<Saved | null>(null);
   const [problem, setProblem] = useState<unknown>(null);
+  const [deleted, setDeleted] = useState<Deleted | null>(null);
   const [permission, setPermission] = usePermission();
 
   useEffect(() => {
@@ -156,6 +163,12 @@ export function AppProvider({ children, onReady }: { children: ReactNode; onRead
     const result = await work;
     setSaved(await readAll(db));
     return result;
+  }
+
+  // Deletes something, and remembers it so the undo bar can bring it back.
+  async function remove(table: q.Deletable, id: string, list: { id: string; title: string }[], work: Promise<void>) {
+    await change(work);
+    setDeleted({ table, id, title: list.find((item) => item.id === id)?.title ?? '' });
   }
 
   const { settings, ...lists } = saved;
@@ -205,34 +218,43 @@ export function AppProvider({ children, onReady }: { children: ReactNode; onRead
     saveTask: ({ id = Crypto.randomUUID(), ...task }) => change(q.saveTask(db, { id, ...task })),
     setTaskDone: (id, done) => change(q.setTaskDone(db, id, done)),
     moveToTomorrow: (id) => change(q.moveTask(db, id, addDays(today, 1))),
-    deleteTask: (id) => change(q.deleteTask(db, id)),
+    deleteTask: (id) => remove('tasks', id, tasks, q.deleteTask(db, id)),
     saveGoal: ({ id = Crypto.randomUUID(), ...goal }, stops = []) => {
       const bigStops = stops.map((stop, position) => ({ id: Crypto.randomUUID(), goalId: id, position, ...stop }));
       return change(q.saveNewLine(db, { id, ...goal }, bigStops).then(() => id));
     },
-    deleteGoal: (id) => change(q.deleteGoal(db, id)),
+    deleteGoal: (id) => remove('goals', id, goals, q.deleteGoal(db, id)),
     saveBigStop: ({ id = Crypto.randomUUID(), ...stop }) => change(q.saveMilestone(db, { id, ...stop })),
     setProgress: (id, progress) => change(q.setProgress(db, id, progress)),
     setBigStopDone: (id, done) => change(q.setMilestoneDone(db, id, done)),
     saveProof: (id, proof) => change(q.saveProof(db, id, proof)),
     swapBigStops: (a, b) => change(q.swapMilestones(db, a, b)),
-    deleteBigStop: (id) => change(q.deleteMilestone(db, id)),
+    deleteBigStop: (id) => remove('milestones', id, milestones, q.deleteMilestone(db, id)),
     takeDetour: (goalId, moves, pausedUntil) => change(q.takeDetour(db, goalId, moves, pausedUntil)),
     setLanguage: (value) => change(q.saveSetting(db, 'language', value)),
     setStyle: (value) => change(q.saveSetting(db, 'style', value)),
     saveHabit: ({ id = Crypto.randomUUID(), ...habit }) => change(q.saveHabit(db, { id, ...habit })),
     setHabitDay: (id, day, done) => change(q.setHabitDay(db, id, day, done)),
-    deleteHabit: (id) => change(q.deleteHabit(db, id)),
+    deleteHabit: (id) => remove('habits', id, habits, q.deleteHabit(db, id)),
+    deleted,
+    undoDelete: async () => {
+      if (!deleted) return;
+      setDeleted(null);
+      await change(q.restore(db, deleted.table, deleted.id));
+    },
+    forgetDeleted: () => setDeleted(null),
     saveReview: (review, dueDate) => change(q.saveReview(db, review, { newId: Crypto.randomUUID(), dueDate })),
     finishWelcome: async (style) => {
       if (style) await q.saveSetting(db, 'style', style);
       await change(q.saveSetting(db, 'welcomed', '1'));
     },
     makeCopy: () => backup.makeCopy(db),
-    openFile: (file) =>
-      file.kind === 'old'
+    openFile: (file) => {
+      setDeleted(null);
+      return file.kind === 'old'
         ? change(backup.addOldApp(db, file.data, today, t.oldWinsLine))
-        : change(backup.openCopy(db, file.copy).then(() => null)),
+        : change(backup.openCopy(db, file.copy).then(() => null));
+    },
   };
 
   return <Context.Provider value={data}>{children}</Context.Provider>;
