@@ -3,17 +3,22 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 
+import { addOldApp, makeCopy, openCopy, readFile } from '../db/backup.ts';
 import * as q from '../db/queries.ts';
 import { strings } from '../i18n/strings.ts';
 import { migrations } from '../db/migrations.ts';
+import { quiz, styleFrom } from '../i18n/quiz.ts';
 import { templates } from '../i18n/templates.ts';
 import { looks } from '../theme/styles.ts';
 import { contrast, lighter, textOn } from './colors.ts';
 import { addDays, dayKey, fromKey, momentOf, monthGrid, nextRoundHour, readTime } from './dates.ts';
 import { MOST_REMINDERS, planReminders } from './reminders.ts';
 import { daysBetween, lineToDetour, oneADay, pauseUntil, smallerStep, waitingStops } from './detour.ts';
+import { EVERY_DAY, habitWeek, habitsOn } from './habits.ts';
+import { MOST_STOPS, helpMessage } from './help.ts';
 import { lane, pathAcross, pathDown } from './route.ts';
 import { badgeLetter, planToday } from './today.ts';
+import { weekOf, weekSummary, weekToReview } from './week.ts';
 import { writingDirection } from './writing.ts';
 
 // A real SQLite database in memory, with the same commands the phone's has.
@@ -187,8 +192,8 @@ test('times', () => {
 const goal: q.Goal = { id: 'g', title: 'First job', color: 0, why: 'To support myself', pausedUntil: null };
 const plan = (over: Partial<Parameters<typeof planReminders>[0]>) =>
   planReminders({
-    tasks: [], goals: [goal], milestones: [], t: strings.en, styleName: 'calm',
-    morning: null, evening: null, now: momentOf('2027-01-04', '12:00'), ...over,
+    tasks: [], goals: [goal], milestones: [], habits: [], habitDays: [], reviews: [], firstWeekday: 6,
+    t: strings.en, styleName: 'calm', morning: null, evening: null, weekly: null, now: momentOf('2027-01-04', '12:00'), ...over,
   });
 
 test('a stop reminds you at its time, and says why', () => {
@@ -349,4 +354,217 @@ test('every ready-made route exists in both languages with the same stops', () =
       assert.ok(stops.every((s) => s.title && s.title.length <= 60 && s.proof), route.key);
     }
   });
+});
+
+const habit = (over: Partial<q.Habit>): q.Habit => ({
+  id: 'h', title: 'Read', goalId: null, weekdays: EVERY_DAY, remindAt: null, createdAt: fromKey('2026-12-01').toISOString(), ...over,
+});
+const week = weekOf('2027-01-04', 6); // Saturday 2 January to Friday 8 January
+
+test('a week starts on the day the phone says', () => {
+  assert.deepEqual([week[0], week[6]], ['2027-01-02', '2027-01-08']);
+  assert.equal(weekOf('2027-01-04', 0)[0], '2027-01-03');
+  assert.equal(weekOf('2027-01-04', 1)[0], '2027-01-04');
+  assert.equal(weekOf('2027-01-02', 6)[0], '2027-01-02');
+  assert.equal(weekOf('2027-01-01', 6)[0], '2026-12-26', 'a week can cross the year');
+});
+
+test('a habit shows on its days, and rests when its line is paused', () => {
+  const monday = habit({ weekdays: '1', goalId: 'g' });
+  assert.equal(habitsOn([monday], [goal], '2027-01-04').length, 1);
+  assert.equal(habitsOn([monday], [goal], '2027-01-05').length, 0);
+  assert.equal(habitsOn([monday], [{ ...goal, pausedUntil: '2027-01-11' }], '2027-01-04').length, 0);
+  assert.equal(habitsOn([monday], [{ ...goal, pausedUntil: '2027-01-11' }], '2027-01-11').length, 1);
+});
+
+test('a new habit is not counted for the days before it was made', () => {
+  const made = habit({ createdAt: fromKey('2027-01-06').toISOString() });
+  assert.equal(habitWeek(made, week, []).length, 3);
+  const early = habitWeek(made, week, [{ habitId: 'h', day: '2027-01-05' }, { habitId: 'other', day: '2027-01-06' }]);
+  assert.deepEqual(early.map((d) => d.done), [true, false, false, false]);
+});
+
+test('habit reminders ring on their days until the habit is done', () => {
+  const list = plan({ habits: [habit({ weekdays: '15', remindAt: '19:00', goalId: 'g' })], habitDays: [{ habitId: 'h', day: '2027-01-04' }] });
+  assert.deepEqual(list.map((r) => dayKey(r.at)), ['2027-01-08', '2027-01-11', '2027-01-15']);
+  assert.match(list[0].body, /To support myself/);
+});
+
+test('the weekly review rings on the last day of the week, unless it is written', () => {
+  const list = plan({ weekly: '18:00' });
+  assert.deepEqual(list.map((r) => dayKey(r.at)), ['2027-01-08', '2027-01-15']);
+  const written = { weekStart: '2027-01-02', wentWell: 'x', wasHard: '', focus: '', taskId: null };
+  assert.deepEqual(plan({ weekly: '18:00', reviews: [written] }).map((r) => dayKey(r.at)), ['2027-01-15']);
+});
+
+test('the week is counted, and offered only around its end', () => {
+  const done = fromKey('2027-01-05').toISOString();
+  const saved = {
+    goals: [goal],
+    tasks: [task({ id: 'a', goalId: 'g', completedAt: done }), task({ id: 'b', completedAt: fromKey('2027-01-09').toISOString() }), task({ id: 'c' })],
+    milestones: [stop({ completedAt: done })],
+    habits: [habit({})],
+    habitDays: [{ habitId: 'h', day: '2027-01-03' }],
+  };
+  const sum = weekSummary(saved, week);
+  assert.deepEqual([sum.stops, sum.bigStops.length, sum.habitsDone, sum.habitsAll], [1, 1, 1, 7]);
+  assert.deepEqual(sum.lines.map((line) => line.stops), [2]);
+
+  const offer = (today: string, reviews: q.Review[] = []) => weekToReview(saved, reviews, today, 6);
+  assert.equal(offer('2027-01-07'), null);
+  assert.equal(offer('2027-01-08'), '2027-01-02');
+  assert.equal(offer('2027-01-10'), '2027-01-02');
+  assert.equal(offer('2027-01-11'), null);
+  assert.equal(offer('2027-01-08', [{ weekStart: '2027-01-02', wentWell: 'x', wasHard: '', focus: '', taskId: null }]), null);
+  assert.equal(weekToReview({ ...saved, tasks: [], milestones: [], habitDays: [] }, [], '2027-01-08', 6), null, 'nothing to look back on');
+});
+
+test('the one thing for next week becomes one stop, however often it is saved', async () => {
+  const db = await readyDb();
+  const answers = { weekStart: '2027-01-02', wentWell: 'x', wasHard: '', focus: 'Call' };
+  await q.saveReview(db, answers, { newId: 't1', dueDate: '2027-01-09' });
+  await q.saveReview(db, { ...answers, focus: 'Call Sara' }, { newId: 't2', dueDate: '2027-01-09' });
+  assert.deepEqual((await q.getTasks(db)).map((t) => [t.id, t.title, t.dueDate]), [['t1', 'Call Sara', '2027-01-09']]);
+  await q.saveReview(db, { ...answers, focus: '' }, { newId: 't3', dueDate: '2027-01-09' });
+  assert.equal((await q.getTasks(db)).length, 0);
+  assert.equal((await q.getReviews(db)).length, 1);
+  await q.saveReview(db, answers, { newId: 't4', dueDate: '2027-01-09' });
+  await q.setTaskDone(db, 't4', true);
+  await q.saveReview(db, { ...answers, focus: '' }, { newId: 't5', dueDate: '2027-01-09' });
+  assert.equal((await q.getTasks(db)).length, 1, 'a stop that was reached stays');
+});
+
+test('the questions lead to a style', () => {
+  assert.equal(styleFrom(['calm', 'focused', 'calm']), 'calm');
+  assert.equal(styleFrom(['calm', 'playful', 'playful']), 'playful');
+  assert.equal(styleFrom(['calm', 'focused', 'energetic']), 'focused');
+  quiz.en.forEach((question, i) => {
+    assert.equal(new Set(question.answers.map((a) => a.style)).size, 4);
+    assert.deepEqual(quiz.ar[i].answers.map((a) => a.style), question.answers.map((a) => a.style));
+  });
+  assert.equal(quiz.ar.length, quiz.en.length);
+});
+
+async function fullDb() {
+  const db = await readyDb();
+  await q.saveNewLine(db, { id: 'g', title: 'أول شغل', color: 1, why: "it's mine" }, [{ id: 'm', goalId: 'g', title: 'CV', position: 0, target: 5, proof: 'p' }]);
+  await q.setProgress(db, 'm', 3);
+  await q.saveTask(db, { id: 't', title: 'Send', goalId: 'g', dueDate: '2027-01-04', remindAt: '19:00' });
+  await q.saveHabit(db, { id: 'h', title: 'Read', goalId: 'g', weekdays: '135', remindAt: null });
+  await q.setHabitDay(db, 'h', '2027-01-04', true);
+  await q.setHabitDay(db, 'h', '2027-01-04', true);
+  await q.saveReview(db, { weekStart: '2027-01-02', wentWell: 'x', wasHard: '', focus: 'Call' }, { newId: 'f', dueDate: '2027-01-09' });
+  await q.saveSetting(db, 'welcomed', '1');
+  return db;
+}
+const everything = async (db: q.Db) => [
+  await q.getGoals(db), await q.getMilestones(db), await q.getTasks(db), await q.getHabits(db),
+  await q.getHabitDays(db), await q.getReviews(db), await q.getSettings(db),
+];
+
+test('a saved copy opens on another phone exactly as it was', async () => {
+  const first = await fullDb();
+  const file = readFile(await makeCopy(first));
+  assert.ok(typeof file === 'object' && file.kind === 'copy');
+  const second = await readyDb();
+  await q.saveTask(second, { id: 'z', title: 'Other', goalId: null, dueDate: '2027-01-04', remindAt: null });
+  await openCopy(second, file.copy);
+  assert.deepEqual(await everything(second), await everything(first));
+});
+
+test('a broken copy changes nothing', async () => {
+  const db = await fullDb();
+  const before = await everything(db);
+  const file = readFile(await makeCopy(db));
+  assert.ok(typeof file === 'object' && file.kind === 'copy');
+  file.copy.tables.tasks[0].title = null;
+  await assert.rejects(openCopy(db, file.copy));
+  assert.deepEqual(await everything(db), before);
+});
+
+test('other files are refused', async () => {
+  for (const text of ['', 'hello', '[]', 'null', '{}', '{"app":"swervo"}', '{"app":"swervo","version":4,"tables":{"goals":[{"id":{}}]}}', '{"goals":[1],"tasks":[],"achievements":[]}']) {
+    assert.equal(readFile(text), 'unknown', text);
+  }
+  const copy = JSON.parse(await makeCopy(await readyDb()));
+  assert.equal(readFile(JSON.stringify({ ...copy, version: 99 })), 'newer');
+});
+
+test('a copy from version 3 of the database opens too', async () => {
+  const copy = JSON.parse(await makeCopy(await fullDb()));
+  for (const table of ['habits', 'habit_days', 'reviews']) delete copy.tables[table];
+  const file = readFile(JSON.stringify({ ...copy, version: 3 }));
+  assert.ok(typeof file === 'object' && file.kind === 'copy');
+  const db = await readyDb();
+  await openCopy(db, file.copy);
+  assert.equal((await q.getGoals(db)).length, 1);
+});
+
+test('the old app comes in once, next to what is already here', async () => {
+  const at = '2026-11-05T10:00:00.000Z';
+  const text = JSON.stringify({ app: 'level-up-2027', exportedAt: at, data: {
+    goals: [{ id: 'g1', title: 'Get a job', why: 'Freedom', emoji: 'x', createdAt: at, milestones: [{ id: 'm1', title: 'CV', done: true, doneAt: at }, { id: 'm2', title: 'Apply', done: false }] }],
+    tasks: [
+      { id: 't1', title: 'Write', date: '2026-11-06', goalId: 'g1', done: true, doneAt: at, createdAt: at },
+      { id: 't2', title: 'Someday', date: null, goalId: 'gone', done: false, createdAt: at },
+      { id: 't3', title: '  ', date: null, goalId: null, done: false, createdAt: at },
+    ],
+    achievements: [{ id: 'a1', type: 'project', title: 'Planner', date: '2026-10-01', fields: { stack: 'React', problem: 'keeps goals alive' } }],
+    xpEvents: [], vision: {}, settings: {}, deleted: {},
+  } });
+  const file = readFile(text);
+  assert.ok(typeof file === 'object' && file.kind === 'old');
+  const db = await fullDb();
+  assert.deepEqual(await addOldApp(db, file.data, '2027-01-04', 'Before'), { lines: 2, stops: 2, wins: 2 });
+  assert.deepEqual(await addOldApp(db, file.data, '2027-01-04', 'Before'), { lines: 0, stops: 0, wins: 0 });
+  const tasks = await q.getTasks(db);
+  assert.equal(tasks.find((t) => t.id === 'old-t2')!.dueDate, '2027-01-11');
+  assert.equal(tasks.find((t) => t.id === 'old-t2')!.goalId, null);
+  assert.equal(tasks.find((t) => t.id === 'old-t1')!.completedAt, at);
+  const stops = await q.getMilestones(db);
+  assert.equal(stops.find((m) => m.id === 'old-a1')!.proof, 'Built Planner using React: keeps goals alive.');
+  assert.equal(dayKey(new Date(stops.find((m) => m.id === 'old-a1')!.completedAt!)), '2026-10-01');
+  assert.equal((await q.getGoals(db)).length, 3);
+});
+
+test('version 3 phones get habits without losing anything', async () => {
+  const db = memoryDb();
+  await db.execAsync(`${migrations.slice(0, 3).join('')} PRAGMA user_version = 3;
+    INSERT INTO goals VALUES ('g', 'First job', 0, 'x', 'x', NULL, 'why', '2027-01-09');
+    INSERT INTO milestones VALUES ('m', 'g', 'CV', 0, 5, 3, 'proof', NULL, 'x', 'x', NULL);`);
+  await q.setUpDatabase(db);
+  assert.equal((await q.getGoals(db))[0].pausedUntil, '2027-01-09');
+  assert.equal((await q.getMilestones(db))[0].progress, 3);
+  assert.deepEqual(await q.getHabits(db), []);
+});
+
+test('the chat message says what is planned, and leaves out what is finished', () => {
+  const goals = [{ id: 'g', title: 'First job', color: 0, why: 'My own flat', pausedUntil: null }];
+  const stop = { goalId: 'g', target: null, progress: 0, proof: 'secret proof' };
+  const milestones = [
+    { ...stop, id: 'm1', title: 'CV', position: 0, completedAt: '2027-01-01T10:00:00.000Z' },
+    { ...stop, id: 'm2', title: 'Interviews', position: 1, completedAt: null },
+  ];
+  const tasks = [
+    task({ id: 'a', title: 'Send one', goalId: 'g' }),
+    task({ id: 'b', title: 'Finished thing', completedAt: '2027-01-04T10:00:00.000Z' }),
+    ...Array.from({ length: 12 }, (_, i) => task({ id: `l${i}`, title: `Later ${i}`, dueDate: '2027-01-05' })),
+  ];
+  const saved = { goals, milestones, tasks, habits: [], habitDays: [] };
+  const words = { t: strings.en, dayName: (day: string) => day };
+  const message = helpMessage(saved, 'Where do I start?', '2027-01-04', weekOf('2027-01-04', 0), words);
+
+  assert.ok(message.startsWith('Where do I start?'));
+  for (const part of ['First job', 'My own flat', 'now: Interviews', 'Send one (First job)']) assert.ok(message.includes(part), part);
+  assert.ok(!message.includes('Finished thing') && !message.includes('secret proof') && !message.includes('My habits'));
+  assert.equal(message.match(/Later/g)?.length, MOST_STOPS);
+});
+
+test('the chat message works before anything is added, in both languages', () => {
+  const nothing = { goals: [], milestones: [], tasks: [], habits: [], habitDays: [] };
+  for (const t of [strings.en, strings.ar]) {
+    for (const { ask } of t.help.questions) {
+      assert.equal(helpMessage(nothing, ask, '2027-01-04', [], { t, dayName: String }), `${ask}\n\n${t.help.end}`);
+    }
+  }
 });

@@ -1,9 +1,12 @@
+import { router } from 'expo-router';
+import CalendarCheck from 'lucide-react-native/icons/calendar-check';
 import Moon from 'lucide-react-native/icons/moon';
 import Sun from 'lucide-react-native/icons/sun';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { Button, Card, Chip, Section } from '@/components/controls';
+import { DataCard } from '@/components/data-card';
 import { Logo } from '@/components/logo';
 import { NotAllowed, ReminderRow } from '@/components/reminder-controls';
 import { Screen } from '@/components/screen';
@@ -12,11 +15,12 @@ import { looks, styleNames } from '@/theme/styles';
 
 export default function MeScreen() {
   const { look, t, language, styleName, setLanguage, setStyle } = useApp();
-  const { morning, evening, permission, allowReminders, setDaily, testReminder } = useApp();
+  const { morning, evening, weekly, permission, allowReminders, setDaily, testReminder } = useApp();
 
   const rows = [
     { which: 'morning', daily: morning, label: t.morningPlan, Icon: Sun },
     { which: 'evening', daily: evening, label: t.eveningCheck, Icon: Moon },
+    { which: 'weekly', daily: weekly, label: t.weekly, Icon: CalendarCheck },
   ] as const;
 
   return (
@@ -43,6 +47,13 @@ export default function MeScreen() {
             );
           })}
         </View>
+        <View style={styles.row}>
+          <Chip
+            label={t.findStyle}
+            selected={false}
+            onPress={() => router.push({ pathname: '/welcome', params: { again: '1' } })}
+          />
+        </View>
       </Section>
 
       <Section title={t.reminders}>
@@ -60,7 +71,7 @@ export default function MeScreen() {
               onTime={(time) => setDaily(which, { on: true, time })}
             />
           ))}
-          {morning.on || evening.on ? <NotAllowed /> : null}
+          {morning.on || evening.on || weekly.on ? <NotAllowed /> : null}
           {permission === 'yes' ? (
             <View style={styles.test}>
               <Button small label={t.tryReminder} color={look.ink} onPress={testReminder} />
@@ -80,9 +91,7 @@ export default function MeScreen() {
       </Section>
 
       <Section title={t.yourData}>
-        <Card>
-          <AppText color={look.mute}>{t.dataText}</AppText>
-        </Card>
+        <DataCard />
       </Section>
 
       <View style={styles.app}>

@@ -1,11 +1,13 @@
 // Decides which reminders the phone should hold, and what each one says.
 // It only makes a list. Handing the list to the phone happens in src/reminders/phone.ts.
 
-import type { Goal, Milestone, Task } from '../db/queries.ts';
+import type { Goal, Habit, HabitDay, Milestone, Review, Task } from '../db/queries.ts';
 import type { Strings } from '../i18n/strings.ts';
 import type { StyleName } from '../theme/styles.ts';
 import { addDays, dayKey, momentOf } from './dates.ts';
+import { habitsOn, isHabitDone } from './habits.ts';
 import { planToday } from './today.ts';
+import { weekOf } from './week.ts';
 
 export type Reminder = { id: string; at: Date; title: string; body: string };
 
@@ -20,10 +22,15 @@ type Input = {
   tasks: Task[];
   goals: Goal[];
   milestones: Milestone[];
+  habits: Habit[];
+  habitDays: HabitDay[];
+  reviews: Review[];
+  firstWeekday: number; // 0 is Sunday, 6 is Saturday
   t: Strings;
   styleName: StyleName;
   morning: string | null; // a time like "08:30", or null when it is off
   evening: string | null;
+  weekly: string | null;
   now: Date;
 };
 
@@ -45,7 +52,8 @@ export function reminderBody(
 export const hereOn = (milestones: Milestone[], goalId: string | null | undefined) =>
   milestones.find((stop) => stop.goalId === goalId && !stop.completedAt);
 
-export function planReminders({ tasks, goals, milestones, t, styleName, morning, evening, now }: Input): Reminder[] {
+export function planReminders(input: Input): Reminder[] {
+  const { tasks, goals, milestones, habits, habitDays, reviews, firstWeekday, t, styleName, morning, evening, weekly, now } = input;
   const today = dayKey(now);
   const open = tasks.filter((task) => !task.completedAt);
   const list: Reminder[] = [];
@@ -66,6 +74,20 @@ export function planReminders({ tasks, goals, milestones, t, styleName, morning,
   for (let i = 0; i < DAYS_AHEAD; i++) {
     const day = addDays(today, i);
     const { left } = planToday(open, day); // what the Today screen would show on that day
+    for (const habit of habitsOn(habits, goals, day)) {
+      if (!habit.remindAt || isHabitDone(habitDays, habit.id, day)) continue;
+      const goal = goals.find((item) => item.id === habit.goalId);
+      list.push({
+        id: `habit-${habit.id}-${day}`,
+        at: momentOf(day, habit.remindAt),
+        title: habit.title,
+        body: reminderBody(goal, undefined, t, styleName),
+      });
+    }
+    const week = weekOf(day, firstWeekday);
+    if (weekly && day === week[6] && !reviews.some((review) => review.weekStart === week[0])) {
+      list.push({ id: `weekly-${day}`, at: momentOf(day, weekly), title: t.weeklyTitle, body: t.weeklyBody });
+    }
     if (morning) {
       list.push({
         id: `morning-${day}`,

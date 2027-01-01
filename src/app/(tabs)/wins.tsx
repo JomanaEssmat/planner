@@ -49,6 +49,7 @@ export default function WinsScreen() {
           </View>
         </>
       ) : null}
+      {wins.length > 0 ? <Button label={t.weekReview} color="#FFFFFF" onPress={() => router.push('/review')} /> : null}
       {wins.length === 0 ? (
         <EmptyState title={t.winsEmptyTitle} text={t.winsEmptyText} />
       ) : (

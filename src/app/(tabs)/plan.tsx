@@ -1,17 +1,19 @@
 import { router } from 'expo-router';
 import ChevronLeft from 'lucide-react-native/icons/chevron-left';
 import ChevronRight from 'lucide-react-native/icons/chevron-right';
+import Plus from 'lucide-react-native/icons/plus';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { CityMap } from '@/components/city-map';
-import { Badge, Button, Card, EmptyState } from '@/components/controls';
+import { Badge, Button, Card, Chip, EmptyState, Section } from '@/components/controls';
+import { HabitRow } from '@/components/habit-pieces';
 import { Screen } from '@/components/screen';
 import type { Goal } from '@/db/queries';
 import { useApp } from '@/state/app-data';
 
 export default function PlanScreen() {
-  const { goals, tasks, today, look, rtl, t, dayName, bigStopsOf, hereOf } = useApp();
+  const { goals, tasks, habits, today, look, rtl, t, dayName, bigStopsOf, hereOf } = useApp();
   const Forward = rtl ? ChevronLeft : ChevronRight;
 
   function detail(goal: Goal) {
@@ -65,12 +67,29 @@ export default function PlanScreen() {
         <Button label={t.templates} onPress={() => router.push('/templates')} />
         <Button label={t.addLine} color="#FFFFFF" onPress={() => router.push('/line')} />
       </View>
+      <Section title={t.habits}>
+        {habits.length === 0 ? <AppText color={look.mute}>{t.habitsHint}</AppText> : null}
+        <View>
+          {habits.map((habit) => (
+            <HabitRow key={habit.id} habit={habit} />
+          ))}
+        </View>
+        <View style={styles.start}>
+          <Chip
+            label={t.addHabit}
+            selected={false}
+            onPress={() => router.push('/habit')}
+            start={<Plus size={17} color={look.ink} />}
+          />
+        </View>
+      </Section>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
+  start: { alignItems: 'flex-start' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 72, paddingVertical: 12 },
   buttons: { gap: 10 },
 });

@@ -18,6 +18,7 @@ export function goBack() {
 type ScreenProps = { title: string; subtitle?: string; children: ReactNode; back?: boolean; action?: ReactNode };
 
 // "back" adds a back button, for screens that open on top of the main ones.
+// "action" is a small button at the top: beside the back button, or beside the title.
 export function Screen({ title, subtitle, children, back, action }: ScreenProps) {
   const { look, rtl, t } = useApp();
   const Back = rtl ? ChevronRight : ChevronLeft;
@@ -33,15 +34,18 @@ export function Screen({ title, subtitle, children, back, action }: ScreenProps)
             {action}
           </View>
         ) : null}
-        <View>
-          <AppText size="title" weight="bold" accessibilityRole="header">
-            {title}
-          </AppText>
-          {subtitle ? (
-            <AppText size="small" color={look.mute}>
-              {subtitle}
+        <View style={styles.bar}>
+          <View style={styles.fill}>
+            <AppText size="title" weight="bold" accessibilityRole="header">
+              {title}
             </AppText>
-          ) : null}
+            {subtitle ? (
+              <AppText size="small" color={look.mute}>
+                {subtitle}
+              </AppText>
+            ) : null}
+          </View>
+          {back ? null : action}
         </View>
         {children}
       </ScrollView>
@@ -51,6 +55,6 @@ export function Screen({ title, subtitle, children, back, action }: ScreenProps)
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  bar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  bar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 },
   content: { paddingHorizontal: 20, paddingBottom: 32, gap: 20 },
 });

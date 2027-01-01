@@ -8,6 +8,7 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
 
+import * as backup from '@/db/backup';
 import * as q from '@/db/queries';
 import { strings, type Language, type Strings } from '@/i18n/strings';
 import { textOn } from '@/logic/colors';
@@ -21,12 +22,18 @@ type Daily = { on: boolean; time: string };
 
 type NewStop = { title: string; target: number | null; proof: string };
 
-type Saved = { goals: q.Goal[]; tasks: q.Task[]; milestones: q.Milestone[]; settings: Record<string, string> };
-
-type AppData = {
+type Saved = {
   goals: q.Goal[];
   tasks: q.Task[];
-  milestones: q.Milestone[]; // the big stops of every line
+  milestones: q.Milestone[];
+  habits: q.Habit[];
+  habitDays: q.HabitDay[];
+  reviews: q.Review[]; // newest first
+  settings: Record<string, string>;
+};
+
+type AppData = Omit<Saved, 'settings'> & {
+  isNew: boolean; // true until the welcome questions are answered or skipped
   today: string;
   firstWeekday: number;
 
@@ -45,9 +52,10 @@ type AppData = {
 
   morning: Daily;
   evening: Daily;
+  weekly: Daily;
   permission: Permission; // does the phone let us send reminders?
   allowReminders: () => Promise<Permission>;
-  setDaily: (which: 'morning' | 'evening', daily: Daily) => Promise<void>;
+  setDaily: (which: 'morning' | 'evening' | 'weekly', daily: Daily) => Promise<void>;
   testReminder: () => Promise<void>;
 
   saveTask: (task: { id?: string; title: string; goalId: string | null; dueDate: string; remindAt: string | null }) => Promise<void>;
@@ -63,8 +71,15 @@ type AppData = {
   swapBigStops: (a: q.Milestone, b: q.Milestone) => Promise<void>;
   deleteBigStop: (id: string) => Promise<void>;
   takeDetour: (goalId: string, moves: Move[], pausedUntil: string | null) => Promise<void>;
+  saveHabit: (habit: { id?: string; title: string; goalId: string | null; weekdays: string; remindAt: string | null }) => Promise<void>;
+  setHabitDay: (id: string, day: string, done: boolean) => Promise<void>;
+  deleteHabit: (id: string) => Promise<void>;
+  saveReview: (review: Omit<q.Review, 'taskId'>, focusDay: string) => Promise<void>;
   setLanguage: (language: Language) => Promise<void>;
   setStyle: (style: StyleName) => Promise<void>;
+  finishWelcome: (style?: StyleName) => Promise<void>;
+  makeCopy: () => Promise<string>;
+  openFile: (file: backup.Opened) => Promise<Awaited<ReturnType<typeof backup.addOldApp>> | null>;
 };
 
 const Context = createContext<AppData | null>(null);
@@ -80,6 +95,9 @@ async function readAll(db: q.Db): Promise<Saved> {
     goals: await q.getGoals(db),
     tasks: await q.getTasks(db),
     milestones: await q.getMilestones(db),
+    habits: await q.getHabits(db),
+    habitDays: await q.getHabitDays(db),
+    reviews: await q.getReviews(db),
     settings: await q.getSettings(db),
   };
 }
@@ -93,7 +111,8 @@ function readChoices(settings: Record<string, string>) {
     settings.style && settings.style in looks ? (settings.style as StyleName) : 'energetic';
   const morning: Daily = { on: settings.morning_on === '1', time: settings.morning ?? '08:30' };
   const evening: Daily = { on: settings.evening_on === '1', time: settings.evening ?? '21:00' };
-  return { language, styleName, morning, evening };
+  const weekly: Daily = { on: settings.weekly_on === '1', time: settings.weekly ?? '18:00' };
+  return { language, styleName, morning, evening, weekly };
 }
 
 export function AppProvider({ children, onReady }: { children: ReactNode; onReady: () => void }) {
@@ -115,15 +134,15 @@ export function AppProvider({ children, onReady }: { children: ReactNode; onRead
   // Whenever something changes, and every new day, give the phone a fresh list of reminders.
   useEffect(() => {
     if (!saved || permission !== 'yes') return;
-    const { language, styleName, morning, evening } = readChoices(saved.settings);
+    const { language, styleName, morning, evening, weekly } = readChoices(saved.settings);
     const list = planReminders({
-      tasks: saved.tasks,
-      goals: saved.goals,
-      milestones: saved.milestones,
+      ...saved,
+      firstWeekday: readFirstWeekday(),
       t: strings[language],
       styleName,
       morning: morning.on ? morning.time : null,
       evening: evening.on ? evening.time : null,
+      weekly: weekly.on ? weekly.time : null,
       now: new Date(),
     });
     setReminders(list).catch((error) => console.warn('Could not set the reminders:', error));
@@ -139,17 +158,17 @@ export function AppProvider({ children, onReady }: { children: ReactNode; onRead
     return result;
   }
 
-  const { goals, tasks, milestones, settings } = saved;
-  const { language, styleName, morning, evening } = readChoices(settings);
+  const { settings, ...lists } = saved;
+  const { goals, tasks, milestones, habits } = lists;
+  const { language, styleName, morning, evening, weekly } = readChoices(settings);
   const look = looks[styleName];
   const t = strings[language];
 
   const data: AppData = {
-    goals,
-    tasks,
-    milestones,
+    ...lists,
+    isNew: !settings.welcomed && !settings.style && goals.length + tasks.length + habits.length === 0,
     today,
-    firstWeekday: (getCalendars()[0]?.firstWeekday ?? 1) - 1,
+    firstWeekday: readFirstWeekday(),
 
     language,
     t,
@@ -172,6 +191,7 @@ export function AppProvider({ children, onReady }: { children: ReactNode; onRead
 
     morning,
     evening,
+    weekly,
     permission,
     allowReminders: async () => {
       const answer = await askPermission();
@@ -200,10 +220,26 @@ export function AppProvider({ children, onReady }: { children: ReactNode; onRead
     takeDetour: (goalId, moves, pausedUntil) => change(q.takeDetour(db, goalId, moves, pausedUntil)),
     setLanguage: (value) => change(q.saveSetting(db, 'language', value)),
     setStyle: (value) => change(q.saveSetting(db, 'style', value)),
+    saveHabit: ({ id = Crypto.randomUUID(), ...habit }) => change(q.saveHabit(db, { id, ...habit })),
+    setHabitDay: (id, day, done) => change(q.setHabitDay(db, id, day, done)),
+    deleteHabit: (id) => change(q.deleteHabit(db, id)),
+    saveReview: (review, dueDate) => change(q.saveReview(db, review, { newId: Crypto.randomUUID(), dueDate })),
+    finishWelcome: async (style) => {
+      if (style) await q.saveSetting(db, 'style', style);
+      await change(q.saveSetting(db, 'welcomed', '1'));
+    },
+    makeCopy: () => backup.makeCopy(db),
+    openFile: (file) =>
+      file.kind === 'old'
+        ? change(backup.addOldApp(db, file.data, today, t.oldWinsLine))
+        : change(backup.openCopy(db, file.copy).then(() => null)),
   };
 
   return <Context.Provider value={data}>{children}</Context.Provider>;
 }
+
+// The phone's first day of the week. 0 is Sunday, 6 is Saturday.
+const readFirstWeekday = () => (getCalendars()[0]?.firstWeekday ?? 1) - 1;
 
 // Reads the phone's permission when the app opens, and again after a visit to Settings.
 function usePermission() {

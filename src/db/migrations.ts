@@ -62,4 +62,34 @@ export const migrations: string[] = [
 
   ALTER TABLE goals ADD COLUMN paused_until TEXT;
   `,
+
+  // Step 4: habits, the days they were done, and the weekly review.
+  `
+  CREATE TABLE habits (
+    id         TEXT PRIMARY KEY NOT NULL,
+    title      TEXT NOT NULL,
+    goal_id    TEXT REFERENCES goals(id),
+    weekdays   TEXT NOT NULL,
+    remind_at  TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    deleted_at TEXT
+  );
+
+  CREATE TABLE habit_days (
+    habit_id TEXT NOT NULL REFERENCES habits(id),
+    day      TEXT NOT NULL,
+    PRIMARY KEY (habit_id, day)
+  );
+
+  CREATE TABLE reviews (
+    week_start TEXT PRIMARY KEY NOT NULL,
+    went_well  TEXT NOT NULL,
+    was_hard   TEXT NOT NULL,
+    focus      TEXT NOT NULL,
+    task_id    TEXT REFERENCES tasks(id),
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+  `,
 ];

@@ -39,7 +39,13 @@
       "expo-sqlite",
       "expo-localization",
       "@react-native-community/datetimepicker",
-      ["expo-notifications", { "enableRemoteNotifications": false }]
+      [
+        "expo-notifications",
+        {
+          "enableRemoteNotifications": false
+        }
+      ],
+      "expo-sharing"
     ],
     "experiments": {
       "typedRoutes": true,

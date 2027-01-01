@@ -32,7 +32,26 @@ export type Task = {
   createdAt: string;
 };
 
-type Value = string | number | null;
+export type Habit = {
+  id: string;
+  title: string;
+  goalId: string | null;
+  weekdays: string; // the days it comes round, like "135". 0 is Sunday, 6 is Saturday
+  remindAt: string | null;
+  createdAt: string;
+};
+
+export type HabitDay = { habitId: string; day: string }; // one row for each day a habit was done
+
+export type Review = {
+  weekStart: string; // the first day of the week it looks back on
+  wentWell: string;
+  wasHard: string;
+  focus: string; // the one thing for the next week
+  taskId: string | null; // the stop that was made from the focus
+};
+
+export type Value = string | number | null;
 
 // The few database commands we use. The phone's database has them all, and so does
 // the small one the tests use.
@@ -62,7 +81,7 @@ export async function setUpDatabase(db: Db) {
 const now = () => new Date().toISOString();
 
 // Runs several changes as one: either all of them are saved or none.
-async function together(db: Db, work: () => Promise<void>) {
+export async function together(db: Db, work: () => Promise<void>) {
   await db.execAsync('BEGIN');
   try {
     await work();
@@ -213,6 +232,85 @@ export async function moveTask(db: Db, id: string, dueDate: string) {
 
 export async function deleteTask(db: Db, id: string) {
   await db.runAsync('UPDATE tasks SET deleted_at = ?, updated_at = ? WHERE id = ?', [now(), now(), id]);
+}
+
+// ---- Habits (the app draws them as loop lines) ----
+
+export function getHabits(db: Db) {
+  return db.getAllAsync<Habit>(
+    `SELECT id, title, goal_id AS goalId, weekdays, remind_at AS remindAt, created_at AS createdAt
+     FROM habits WHERE deleted_at IS NULL ORDER BY created_at, id`,
+    []
+  );
+}
+
+export function getHabitDays(db: Db) {
+  return db.getAllAsync<HabitDay>('SELECT habit_id AS habitId, day FROM habit_days ORDER BY day', []);
+}
+
+export async function saveHabit(db: Db, habit: Omit<Habit, 'createdAt'>) {
+  const at = now();
+  await db.runAsync(
+    `INSERT INTO habits (id, title, goal_id, weekdays, remind_at, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT (id) DO UPDATE SET
+       title = excluded.title, goal_id = excluded.goal_id, weekdays = excluded.weekdays,
+       remind_at = excluded.remind_at, updated_at = excluded.updated_at`,
+    [habit.id, habit.title, habit.goalId, habit.weekdays, habit.remindAt, at, at]
+  );
+}
+
+export async function setHabitDay(db: Db, id: string, day: string, done: boolean) {
+  await db.runAsync(
+    done
+      ? 'INSERT OR IGNORE INTO habit_days (habit_id, day) VALUES (?, ?)'
+      : 'DELETE FROM habit_days WHERE habit_id = ? AND day = ?',
+    [id, day]
+  );
+}
+
+export async function deleteHabit(db: Db, id: string) {
+  await db.runAsync('UPDATE habits SET deleted_at = ?, updated_at = ? WHERE id = ?', [now(), now(), id]);
+}
+
+// ---- The weekly review ----
+
+export function getReviews(db: Db) {
+  return db.getAllAsync<Review>(
+    `SELECT week_start AS weekStart, went_well AS wentWell, was_hard AS wasHard, focus, task_id AS taskId
+     FROM reviews ORDER BY week_start DESC`,
+    []
+  );
+}
+
+// Saves the answers, and keeps the "one thing for next week" as a real stop.
+// Saving the same week again changes that stop instead of adding another.
+export function saveReview(db: Db, review: Omit<Review, 'taskId'>, stop: { newId: string; dueDate: string }) {
+  return together(db, async () => {
+    const before = await db.getFirstAsync<{ id: string; completed_at: string | null }>(
+      `SELECT tasks.id, tasks.completed_at FROM reviews JOIN tasks ON tasks.id = reviews.task_id
+       WHERE week_start = ? AND tasks.deleted_at IS NULL`,
+      [review.weekStart]
+    );
+    let taskId = before?.id ?? null;
+    if (review.focus && !before) {
+      taskId = stop.newId;
+      await saveTask(db, { id: taskId, title: review.focus, goalId: null, dueDate: stop.dueDate, remindAt: null });
+    } else if (review.focus && before) {
+      await db.runAsync('UPDATE tasks SET title = ?, updated_at = ? WHERE id = ?', [review.focus, now(), before.id]);
+    } else if (before && !before.completed_at) {
+      await deleteTask(db, before.id);
+      taskId = null;
+    }
+    await db.runAsync(
+      `INSERT INTO reviews (week_start, went_well, was_hard, focus, task_id, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT (week_start) DO UPDATE SET
+         went_well = excluded.went_well, was_hard = excluded.was_hard, focus = excluded.focus,
+         task_id = excluded.task_id, updated_at = excluded.updated_at`,
+      [review.weekStart, review.wentWell, review.wasHard, review.focus, taskId, now(), now()]
+    );
+  });
 }
 
 // ---- Settings ----

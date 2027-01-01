@@ -28,6 +28,8 @@ Keep the terminal open while you use the app. To stop it, press `Ctrl` + `C`.
 - Reminders don't arrive: Settings > Notifications > Expo Go > Allow Notifications. Check that Focus is off too.
 
 Your data lives inside Expo Go for now. **Deleting Expo Go deletes it.**
+So save a copy now and then: **Me > Your data > Save a copy**, and keep it in Files or iCloud. **Open a copy** brings it back.
+The copy is not locked with a password: anyone who gets the file can read it.
 
 In `app.json`, `slug` is still `planner`, and the database file is still `planner.db`. Nobody sees these names.
 Changing one makes the app open an empty database, so leave them.
@@ -38,19 +40,23 @@ Changing one makes the app open an empty database, so leave them.
 | --- | --- |
 | `src/app/` | The screens. Each file is one screen. |
 | `src/app/(tabs)/` | The four main screens: `index` (Today), `plan`, `wins`, `me` |
-| `src/app/task.tsx`, `line.tsx`, `big-stop.tsx` | The pages that slide up to add or edit |
+| `src/app/task.tsx`, `line.tsx`, `big-stop.tsx`, `habit.tsx` | The pages that slide up to add or edit |
 | `src/app/goal.tsx` | The map of one goal |
 | `src/app/templates.tsx` | The ready-made routes. Their words are in `src/i18n/templates.ts` |
 | `src/app/detour.tsx` | Another way when a line has waited two days |
 | `src/app/arrived.tsx` | Turns a big stop you reached into a CV line or a LinkedIn post |
+| `src/app/welcome.tsx` | The first page: the language, and three questions that choose the style. Their words are in `src/i18n/quiz.ts` |
+| `src/app/review.tsx` | Looking back on a week |
+| `src/app/chat.tsx` | The chat button: writes a message about your goals to paste into any chat app. Its text comes from `src/logic/help.ts` |
 | `src/components/` | Pieces the screens are built from: buttons, the line map, the calendar |
 | `src/components/logo.tsx`, `assets/images/` | The logo, and the same logo as pictures for the phone |
 | `src/theme/styles.ts` | The colours of the four styles |
 | `src/i18n/strings.ts` | Every word, in English and Arabic |
 | `src/db/` | The database. See [DATABASE.md](DATABASE.md) |
 | `src/state/app-data.tsx` | What the app remembers while it is open |
-| `src/logic/` | Dates and small rules, with their tests. `reminders.ts` decides what each reminder says, `detour.ts` when to offer a detour, `route.ts` draws the maps |
+| `src/logic/` | Dates and small rules, with their tests. `reminders.ts` decides what each reminder says, `detour.ts` when to offer a detour, `route.ts` draws the maps, `habits.ts` and `week.ts` count habits and weeks |
 | `src/reminders/phone.ts` | Hands the reminders to the iPhone |
+| `src/backup/` | Saves the copy as a file, and opens one. What goes in it is in `src/db/backup.ts` |
 
 The plan is in [PLAN.md](PLAN.md).
 
@@ -70,3 +76,9 @@ npm may suggest `npm audit fix --force`. Don't run it: it can install versions t
 
 The "Level Up 2027" web app is still in this project's history, at commit
 [`6abdff3`](https://github.com/JomanaEssmat/planner/tree/6abdff3).
+
+To bring its data here:
+
+1. On the phone or laptop where you used it, open https://jomanaessmat.github.io/planner/, go to **Me > Backup** and tap **Export**. You get a `levelup-backup-….json` file.
+2. Put the file in Files or iCloud on the iPhone.
+3. In Swervo: **Me > Your data > Open a copy**, and choose the file.

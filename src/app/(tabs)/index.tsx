@@ -1,24 +1,33 @@
 import * as Haptics from 'expo-haptics';
-import { router } from 'expo-router';
+import { Redirect, router } from 'expo-router';
+import MessageCircle from 'lucide-react-native/icons/message-circle';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { Badge, Button, Card, EmptyState, Section } from '@/components/controls';
+import { HabitCheck } from '@/components/habit-pieces';
 import { LineMap } from '@/components/line-map';
 import { NextStop } from '@/components/next-stop';
 import { Screen } from '@/components/screen';
 import type { Task } from '@/db/queries';
 import { fromKey } from '@/logic/dates';
 import { lineToDetour } from '@/logic/detour';
+import { habitsOn } from '@/logic/habits';
 import { planToday } from '@/logic/today';
+import { weekToReview } from '@/logic/week';
 import { joinParts } from '@/logic/writing';
 import { useApp } from '@/state/app-data';
 
 export default function TodayScreen() {
-  const { tasks, goals, today, look, t, goalOf, rtl, dayName, timeName, setTaskDone, moveToTomorrow } = useApp();
+  const app = useApp();
+  const { tasks, goals, today, look, t, goalOf, rtl, dayName, timeName, setTaskDone, moveToTomorrow } = app;
   const { done, left, later } = planToday(tasks, today);
   const next = left[0];
   const detour = lineToDetour(goals, tasks, today);
+  const habits = habitsOn(app.habits, goals, today);
+  const week = weekToReview(app, app.reviews, today, app.firstWeekday);
+
+  if (app.isNew) return <Redirect href="/welcome" />;
 
   function toggle(task: Task) {
     const finished = task.completedAt === null;
@@ -32,7 +41,20 @@ export default function TodayScreen() {
   const title = left.length > 0 ? t.stopsLeft(left.length) : done.length > 0 ? t.allDone : t.emptyDay;
 
   return (
-    <Screen title={title} subtitle={t.date(t.weekdays[date.getDay()], date.getDate(), t.months[date.getMonth()])}>
+    <Screen
+      title={title}
+      subtitle={t.date(t.weekdays[date.getDay()], date.getDate(), t.months[date.getMonth()])}
+      action={
+        <Pressable
+          onPress={() => router.push('/chat')}
+          accessibilityRole="button"
+          accessibilityLabel={t.help.title}
+          style={({ pressed }) => [styles.chat, { borderColor: look.border, opacity: pressed ? 0.7 : 1 }]}
+        >
+          <MessageCircle size={22} color={look.ink} />
+        </Pressable>
+      }
+    >
       {next ? (
         <NextStop task={next} onDone={() => toggle(next)} onTomorrow={() => moveToTomorrow(next.id)} />
       ) : done.length > 0 ? (
@@ -67,6 +89,30 @@ export default function TodayScreen() {
             />
           </View>
         </Card>
+      ) : null}
+
+      {week ? (
+        <Card>
+          <AppText>{t.weekCard}</AppText>
+          <View style={styles.start}>
+            <Button
+              small
+              label={t.weekReview}
+              color={look.ink}
+              onPress={() => router.push({ pathname: '/review', params: { week } })}
+            />
+          </View>
+        </Card>
+      ) : null}
+
+      {habits.length > 0 ? (
+        <Section title={t.habits}>
+          <View>
+            {habits.map((habit) => (
+              <HabitCheck key={habit.id} habit={habit} />
+            ))}
+          </View>
+        </Section>
       ) : null}
 
       {done.length + left.length > 0 ? (
@@ -106,5 +152,14 @@ export default function TodayScreen() {
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   start: { alignItems: 'flex-start' },
+  chat: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    borderWidth: 1,
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   later: { flexDirection: 'row', alignItems: 'center', gap: 16, minHeight: 56 },
 });
